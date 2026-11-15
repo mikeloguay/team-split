@@ -25,9 +25,7 @@ builder.Services.AddScoped<ITeamSplitter, TeamSplitter>();
 var databaseUrl = builder.Configuration["DATABASE_URL"]
     ?? throw new InvalidOperationException("DATABASE_URL not configured");
 
-var connectionString = databaseUrl.StartsWith("postgresql://") || databaseUrl.StartsWith("postgres://")
-    ? ConvertDatabaseUrl(databaseUrl)
-    : databaseUrl;
+var connectionString = DatabaseConnection.FromUrl(databaseUrl);
 
 builder.Services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connectionString));
 
@@ -66,7 +64,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Database");
+    await DatabaseInitializer.InitializeAsync(db, logger);
 }
 
 app.UseExceptionHandler();
@@ -90,7 +89,7 @@ app.MapGet("/players", async (AppDbContext db, HttpContext ctx) =>
         .Where(p => p.UserId == userId)
         .OrderBy(p => p.Name)
         .ToListAsync();
-    return players.Select(p => new PlayerResponse(p.Name, p.Level));
+    return players.Select(p => new PlayerResponse(p.Name, p.Level, p.Labels));
 }).RequireAuthorization();
 
 app.MapGet("/players/{name}", async (string name, AppDbContext db, HttpContext ctx) =>
@@ -99,7 +98,7 @@ app.MapGet("/players/{name}", async (string name, AppDbContext db, HttpContext c
     var player = await db.Players.FindAsync(userId, name);
     return player is null
         ? Results.NotFound()
-        : Results.Ok(new PlayerResponse(player.Name, player.Level));
+        : Results.Ok(new PlayerResponse(player.Name, player.Level, player.Labels));
 }).RequireAuthorization();
 
 app.MapPost("/players", async (CreatePlayerRequest request, AppDbContext db, HttpContext ctx) =>
@@ -115,10 +114,19 @@ app.MapPost("/players", async (CreatePlayerRequest request, AppDbContext db, Htt
         db.Users.Add(new UserEntity { Id = userId, Email = email, Name = name });
     }
 
-    var entity = new PlayerEntity { UserId = userId, Name = request.Name, Level = request.Level };
+    var entity = new PlayerEntity
+    {
+        UserId = userId,
+        Name = request.Name,
+        Level = request.Level,
+        Labels = PlayerLabels.Normalize(request.Labels)
+    };
+
     db.Players.Add(entity);
     await db.SaveChangesAsync();
-    return Results.Created($"/players/{entity.Name}", new PlayerResponse(entity.Name, entity.Level));
+    return Results.Created(
+        $"/players/{entity.Name}",
+        new PlayerResponse(entity.Name, entity.Level, entity.Labels));
 }).RequireAuthorization();
 
 app.MapPut("/players/{name}", async (string name, UpdatePlayerRequest request, AppDbContext db, HttpContext ctx) =>
@@ -128,8 +136,9 @@ app.MapPut("/players/{name}", async (string name, UpdatePlayerRequest request, A
     if (player is null) return Results.NotFound();
 
     player.Level = request.Level;
+    player.Labels = PlayerLabels.Normalize(request.Labels);
     await db.SaveChangesAsync();
-    return Results.Ok(new PlayerResponse(player.Name, player.Level));
+    return Results.Ok(new PlayerResponse(player.Name, player.Level, player.Labels));
 }).RequireAuthorization();
 
 app.MapDelete("/players/{name}", async (string name, AppDbContext db, HttpContext ctx) =>
@@ -152,31 +161,20 @@ app.MapPost("/players/split", async (ITeamSplitter teamSplitter, AppDbContext db
         .ToListAsync();
 
     var players = playerEntities
-        .Select(p => new Player { Name = p.Name, Level = p.Level })
+        .Select(p => new Player
+        {
+            Name = p.Name,
+            Level = p.Level,
+            Labels = [.. p.Labels]
+        })
         .ToHashSet();
 
-    Versus versus = teamSplitter.BestSplitRandomFromTops(players);
+    SplitOutcome outcome = teamSplitter.Split(players);
     return new VersusResponse(
-        new TeamResponse([.. versus.Team1.Players.Select(p => p.Name).OrderBy(p => p)]),
-        new TeamResponse([.. versus.Team2.Players.Select(p => p.Name).OrderBy(p => p)])
+        new TeamResponse([.. outcome.Versus.Team1.Players.Select(p => p.Name).OrderBy(p => p)]),
+        new TeamResponse([.. outcome.Versus.Team2.Players.Select(p => p.Name).OrderBy(p => p)]),
+        outcome.ViolatedLabels
     );
 }).RequireAuthorization();
 
 app.Run();
-
-static string ConvertDatabaseUrl(string url)
-{
-    var uri = new Uri(url);
-    var userInfo = uri.UserInfo.Split(':', 2);
-    var host = uri.Host;
-    var port = uri.IsDefaultPort ? 5432 : uri.Port;
-    var database = uri.AbsolutePath.TrimStart('/');
-    var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-    var sslMode = query["sslmode"] switch
-    {
-        "require" or "verify-ca" or "verify-full" => "Require",
-        "disable" => "Disable",
-        _ => "Prefer"
-    };
-    return $"Host={host};Port={port};Database={database};Username={userInfo[0]};Password={userInfo[1]};SSL Mode={sslMode};Trust Server Certificate=true";
-}

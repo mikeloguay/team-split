@@ -10,7 +10,8 @@ http:
     type: json
     data: |-
       {
-        "level": 80
+        "level": 80,
+        "labels": ["goalkeeper"]
       }
   auth: inherit
 

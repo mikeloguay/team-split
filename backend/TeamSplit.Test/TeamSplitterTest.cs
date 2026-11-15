@@ -382,4 +382,183 @@ public class TeamSplitterTest
         Assert.Equal(team1.GetHashCode(), team2.GetHashCode());
         Assert.Equal(team1, team2);
     }
+
+    [Fact]
+    public void Split_WithoutLabels_ReportsNoViolations()
+    {
+        SplitOutcome outcome = _teamSplitter.Split(MockedPlayersDatabase.Players);
+
+        Assert.Empty(outcome.ViolatedLabels);
+        Assert.False(outcome.HasViolations);
+    }
+
+    [Fact]
+    public void TwoPlayersSameLabel_AreAlwaysInDifferentTeams()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "Canijo", Level = 100, Labels = ["goalkeeper"] },
+            new Player { Name = "Roberto", Level = 10, Labels = ["goalkeeper"] },
+            new Player { Name = "Ale", Level = 50 },
+            new Player { Name = "Antonio", Level = 50 },
+        ];
+
+        for (int i = 0; i < 20; i++)
+        {
+            SplitOutcome outcome = _teamSplitter.Split(players);
+
+            Assert.Empty(outcome.ViolatedLabels);
+            Assert.NotEqual(TeamOf(outcome, "Canijo"), TeamOf(outcome, "Roberto"));
+        }
+    }
+
+    [Fact]
+    public void PlayerWithSeveralLabels_AllLabelsAreRespected()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "Canijo", Level = 100, Labels = ["goalkeeper", "defender"] },
+            new Player { Name = "Roberto", Level = 10, Labels = ["goalkeeper"] },
+            new Player { Name = "Ale", Level = 50, Labels = ["defender"] },
+            new Player { Name = "Antonio", Level = 50 },
+        ];
+
+        for (int i = 0; i < 20; i++)
+        {
+            SplitOutcome outcome = _teamSplitter.Split(players);
+
+            Assert.Empty(outcome.ViolatedLabels);
+            Assert.NotEqual(TeamOf(outcome, "Canijo"), TeamOf(outcome, "Roberto"));
+            Assert.NotEqual(TeamOf(outcome, "Canijo"), TeamOf(outcome, "Ale"));
+        }
+    }
+
+    [Fact]
+    public void LabelsWithoutCaseDifferences_AreTreatedAsTheSameLabel()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "Canijo", Level = 100, Labels = ["Goalkeeper"] },
+            new Player { Name = "Roberto", Level = 10, Labels = ["goalkeeper"] },
+            new Player { Name = "Ale", Level = 50 },
+            new Player { Name = "Antonio", Level = 50 },
+        ];
+
+        SplitOutcome outcome = _teamSplitter.Split(players);
+
+        Assert.Empty(outcome.ViolatedLabels);
+        Assert.NotEqual(TeamOf(outcome, "Canijo"), TeamOf(outcome, "Roberto"));
+    }
+
+    [Fact]
+    public void ThreePlayersSameLabel_ReturnsBestEffortAndWarns()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "Gk1", Level = 40, Labels = ["goalkeeper"] },
+            new Player { Name = "Gk2", Level = 60, Labels = ["goalkeeper"] },
+            new Player { Name = "Gk3", Level = 50, Labels = ["goalkeeper"] },
+            new Player { Name = "Field", Level = 50 },
+        ];
+
+        SplitOutcome outcome = _teamSplitter.Split(players);
+
+        // Three goalkeepers over two teams can never be fully separated.
+        Assert.Single(outcome.ViolatedLabels);
+        Assert.Equal("goalkeeper", outcome.ViolatedLabels[0]);
+        Assert.Equal(2, outcome.Versus.Team1.Players.Count);
+        Assert.Equal(2, outcome.Versus.Team2.Players.Count);
+
+        // Minimum possible breakage: exactly one pair shares a team.
+        Assert.Equal(1, BrokenPairs(outcome.Versus));
+
+        // Among the best-effort splits, the most balanced one is chosen.
+        Assert.Equal(0, outcome.Versus.LevelDiff);
+    }
+
+    [Fact]
+    public void LabelsArePreferredOverPerfectBalance()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "Canijo", Level = 100, Labels = ["goalkeeper"] },
+            new Player { Name = "Roberto", Level = 10, Labels = ["goalkeeper"] },
+            new Player { Name = "Ale", Level = 50 },
+            new Player { Name = "Antonio", Level = 50 },
+        ];
+
+        SplitOutcome outcome = _teamSplitter.Split(players);
+
+        Assert.Empty(outcome.ViolatedLabels);
+        Assert.NotEqual(TeamOf(outcome, "Canijo"), TeamOf(outcome, "Roberto"));
+
+        // Keeping the goalkeepers apart forces 60 / 150 -> diff 90 instead of the
+        // unconstrained optimum of 100 / 110 -> diff 10.
+        Assert.Equal(90, outcome.Versus.LevelDiff);
+    }
+
+    [Fact]
+    public void TopSplits_WithLabels_OnlyReturnsSplitsThatHonourThem()
+    {
+        HashSet<Player> players =
+        [
+            new Player { Name = "A", Level = 10, Labels = ["x"] },
+            new Player { Name = "B", Level = 20, Labels = ["x"] },
+            new Player { Name = "C", Level = 30, Labels = ["y"] },
+            new Player { Name = "D", Level = 40, Labels = ["y"] },
+            new Player { Name = "E", Level = 50 },
+            new Player { Name = "F", Level = 60 },
+        ];
+
+        HashSet<Versus> tops = _teamSplitter.TopSplits(players);
+
+        Assert.NotEmpty(tops);
+        Assert.All(tops, versus => Assert.Equal(0, BrokenPairs(versus)));
+        Assert.All(tops, versus => Assert.Equal(3, versus.Team1.Players.Count));
+        Assert.All(tops, versus => Assert.Equal(3, versus.Team2.Players.Count));
+        Assert.All(tops, versus => Assert.Equal(10, versus.LevelDiff));
+    }
+
+    [Fact]
+    public void PlayersWithDifferentLabels_AreNotEqual()
+    {
+        Player player1 = new() { Name = "Ale", Level = 80, Labels = ["goalkeeper"] };
+        Player player2 = new() { Name = "Ale", Level = 80, Labels = ["defender"] };
+
+        Assert.NotEqual(player1, player2);
+    }
+
+    [Fact]
+    public void PlayersWithSameLabelDifferentCase_AreEqual()
+    {
+        Player player1 = new() { Name = "Ale", Level = 80, Labels = ["Goalkeeper"] };
+        Player player2 = new() { Name = "Ale", Level = 80, Labels = ["goalkeeper"] };
+
+        Assert.Equal(player1, player2);
+        Assert.Equal(player1.GetHashCode(), player2.GetHashCode());
+    }
+
+    private static int TeamOf(SplitOutcome outcome, string playerName) =>
+        outcome.Versus.Team1.Players.Any(p => p.Name == playerName) ? 1 : 2;
+
+    /// <summary>Number of same-team player pairs that share an exclusion label.</summary>
+    private static int BrokenPairs(Versus versus)
+    {
+        int broken = 0;
+
+        foreach (var team in new[] { versus.Team1, versus.Team2 })
+        {
+            var players = team.Players.ToList();
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                for (int j = i + 1; j < players.Count; j++)
+                {
+                    if (players[i].Labels.Overlaps(players[j].Labels)) broken++;
+                }
+            }
+        }
+
+        return broken;
+    }
 }

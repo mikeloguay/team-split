@@ -8,19 +8,40 @@ interface PlayersProps {
   onGoHome: () => void
 }
 
+function parseLabels(value: string): string[] {
+  const seen = new Set<string>()
+  const labels: string[] = []
+
+  for (const raw of value.split(',')) {
+    const label = raw.trim()
+    if (!label) continue
+
+    const key = label.toLowerCase()
+    if (seen.has(key)) continue
+
+    seen.add(key)
+    labels.push(label)
+  }
+
+  return labels
+}
+
 export default function Players({ players, onRefresh, onGoHome }: PlayersProps) {
   const [name, setName] = useState('')
   const [level, setLevel] = useState('')
+  const [labels, setLabels] = useState('')
   const [editing, setEditing] = useState<Player | null>(null)
   const [editLevel, setEditLevel] = useState('')
+  const [editLabels, setEditLabels] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
     try {
-      await createPlayer(name.trim(), Number(level))
+      await createPlayer(name.trim(), Number(level), parseLabels(labels))
       setName('')
       setLevel('')
+      setLabels('')
       setError(null)
       await onRefresh()
     } catch (e) {
@@ -31,19 +52,27 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
   function startEdit(player: Player) {
     setEditing(player)
     setEditLevel(String(player.level))
+    setEditLabels(player.labels.join(', '))
   }
 
-  async function handleUpdate(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleUpdate() {
     if (!editing) return
     try {
-      await updatePlayer(editing.name, Number(editLevel))
+      await updatePlayer(editing.name, Number(editLevel), parseLabels(editLabels))
       setEditing(null)
       setError(null)
       await onRefresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error desconocido')
     }
+  }
+
+  function handleEditKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      void handleUpdate()
+    }
+    if (e.key === 'Escape') setEditing(null)
   }
 
   async function handleDelete(playerName: string) {
@@ -78,6 +107,12 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
           onChange={(e) => setLevel(e.target.value)}
           required
         />
+        <input
+          className="labels-input"
+          placeholder="Etiquetas (p. ej. portero, defensa)"
+          value={labels}
+          onChange={(e) => setLabels(e.target.value)}
+        />
         <button type="submit" className="icon-btn" aria-label="Añadir">
           <Plus size={18} />
         </button>
@@ -88,6 +123,7 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
           <tr>
             <th>Nombre</th>
             <th>Nivel</th>
+            <th>Etiquetas</th>
             <th />
           </tr>
         </thead>
@@ -97,30 +133,53 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
               <tr key={p.name}>
                 <td>{p.name}</td>
                 <td>
-                  <form onSubmit={handleUpdate} className="edit-form">
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={editLevel}
-                      onChange={(e) => setEditLevel(e.target.value)}
-                      required
-                      autoFocus
-                    />
-                    <button type="submit" className="icon-btn" aria-label="Guardar">
-                      <Check size={16} />
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Cancelar" onClick={() => setEditing(null)}>
-                      <X size={16} />
-                    </button>
-                  </form>
+                  <input
+                    type="number"
+                    className="inline-number"
+                    min={1}
+                    max={100}
+                    value={editLevel}
+                    onChange={(e) => setEditLevel(e.target.value)}
+                    onKeyDown={handleEditKeyDown}
+                    required
+                    autoFocus
+                  />
                 </td>
-                <td />
+                <td>
+                  <input
+                    className="inline-labels"
+                    placeholder="Etiquetas separadas por comas"
+                    value={editLabels}
+                    onChange={(e) => setEditLabels(e.target.value)}
+                    onKeyDown={handleEditKeyDown}
+                  />
+                </td>
+                <td className="row-actions">
+                  <button type="button" className="icon-btn" aria-label="Guardar" onClick={handleUpdate}>
+                    <Check size={16} />
+                  </button>
+                  <button type="button" className="icon-btn" aria-label="Cancelar" onClick={() => setEditing(null)}>
+                    <X size={16} />
+                  </button>
+                </td>
               </tr>
             ) : (
               <tr key={p.name}>
                 <td>{p.name}</td>
                 <td>{p.level}</td>
+                <td>
+                  <div className="labels-cell">
+                    {p.labels.length === 0 ? (
+                      <span className="muted">—</span>
+                    ) : (
+                      p.labels.map((label) => (
+                        <span key={label} className="label-chip">
+                          {label}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </td>
                 <td className="row-actions">
                   <button className="icon-btn" aria-label="Editar" onClick={() => startEdit(p)}>
                     <Pencil size={16} />

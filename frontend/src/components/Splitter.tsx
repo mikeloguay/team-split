@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Shuffle, Users } from 'lucide-react'
+import { Shuffle, Users, AlertTriangle } from 'lucide-react'
 import { splitTeams, type Player, type SplitResult } from '../api'
 
 interface SplitterProps {
@@ -76,7 +76,12 @@ export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
               checked={selected.has(p.name)}
               onChange={() => toggle(p.name)}
             />
-            {p.name}
+            <span className="player-name">{p.name}</span>
+            {p.labels.map((label) => (
+              <span key={label} className="label-chip">
+                {label}
+              </span>
+            ))}
           </label>
         ))}
       </div>
@@ -87,8 +92,18 @@ export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
         disabled={selected.size < 2 || loading}
       >
         {loading ? <div className="spinner spinner-sm" /> : <Shuffle size={18} />}
-        {loading ? 'Haciendo los equipos…' : `Hacer los equpos (${selected.size} jugadores)`}
+        {loading ? 'Haciendo los equipos…' : `Hacer los equipos (${selected.size} jugadores)`}
       </button>
+
+      {result && result.violatedLabels.length > 0 && (
+        <p className="warning">
+          <AlertTriangle size={18} />
+          <span>
+            No se pudieron respetar estas etiquetas: <strong>{result.violatedLabels.join(', ')}</strong>.
+            Revisa cuántos jugadores comparten cada etiqueta: solo dos pueden repartirse entre los equipos.
+          </span>
+        </p>
+      )}
 
       {result && (
         <div className="teams">

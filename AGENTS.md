@@ -45,26 +45,38 @@ npm run preview      # Preview production build
 
 Three projects in the solution:
 
-- **`TeamSplit`** — Core library. Contains domain models (`Player`, `Team`, `Versus`), the `TeamSplitter` algorithm, and static `PlayersDatabase`. No external dependencies.
-- **`TeamSplit.Api`** — ASP.NET Core Minimal API. Exposes endpoints and depends on the core library.
+- **`TeamSplit`** — Core library. Contains domain models (`Player`, `Team`, `Versus`), `SplitOutcome`, and the `TeamSplitter` algorithm. No external dependencies.
+- **`TeamSplit.Api`** — ASP.NET Core Minimal API backed by PostgreSQL/EF Core. Exposes endpoints and depends on the core library.
 - **`TeamSplit.Test`** — xUnit tests for the algorithm.
 
 ### Algorithm (`backend/TeamSplit/TeamSplitter.cs`)
 
-1. Generates all possible C(n, n/2) team combinations recursively.
-2. Pairs each team with the remaining players to form a `Versus`.
-3. Finds all `Versus` instances with the minimum `LevelDiff`.
-4. Returns one at random from the top splits (or all of them via `TopSplits`).
+1. Builds a graph where two players are connected when they share an exclusion label (they must be in different teams), and splits it into connected components.
+2. Each component contributes its possible assignments to the two teams (size, level sum, and how many exclusion rules it breaks) and a knapsack DP combines them.
+3. Picks the splits that break the fewest exclusion rules, then the smallest `LevelDiff`, then returns one at random (`Split`) or all of them (`TopSplits`).
+4. When no split can honour every label (e.g. three players share a label), it returns the best effort and reports the affected labels via `SplitOutcome.ViolatedLabels`.
+
+### Database migrations (`backend/TeamSplit.Api/Migrations`)
+
+Schema is managed with EF Core migrations (`db.Database.MigrateAsync()` on startup). Databases created before migrations existed (via `EnsureCreated`) are baselined automatically by `DatabaseInitializer`.
+
+```bash
+dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-project backend/TeamSplit.Api
+```
 
 ### API Endpoints (`backend/TeamSplit.Api/Program.cs`)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/players` | Returns sorted player names from `PlayersDatabase` |
-| `POST` | `/players/split` | Accepts `{players: string[]}`, returns `{team1, team2}` |
+| `GET` | `/players` | Lists the authenticated user's players (`name`, `level`, `labels`) |
+| `GET` | `/players/{name}` | Returns one player |
+| `POST` | `/players` | Accepts `{name, level, labels}` and creates a player |
+| `PUT` | `/players/{name}` | Accepts `{level, labels}` and updates a player |
+| `DELETE` | `/players/{name}` | Deletes a player |
+| `POST` | `/players/split` | Accepts `{players: string[]}`, returns `{team1, team2, violatedLabels}` |
 | `GET` | `/scalar` | Scalar API docs UI |
 
-Errors are normalized to RFC 7807 `ProblemDetails` via a global exception handler. An odd player count throws `ArgumentException` → 400.
+All endpoints require a Google JWT (`Authorization: Bearer …`). Errors are normalized to RFC 7807 `ProblemDetails` via a global exception handler. An odd player count throws `ArgumentException` → 400. Unknown player names in a split request are ignored.
 
 ### Frontend (`frontend/`)
 
@@ -78,7 +90,9 @@ Key files:
 
 ### Player Data
 
-Players are defined as a static `HashSet<Player>` in `backend/TeamSplit/PlayersDatabase.cs`. Each player has a `Name` and a numeric `Level`. This is the only place to add/modify players.
+Players are stored in PostgreSQL (`PlayerEntity`, scoped to the Google `sub` claim) and are fully managed through the UI/API. Each player has a `Name`, a numeric `Level` and a list of exclusion `Labels`.
+
+**Exclusion labels:** if two players share a label (e.g. `goalkeeper`), the splitter keeps them in different teams. A player can have several labels. When a label is shared by more than two players it can no longer be satisfied; the API still returns the best-effort split plus `violatedLabels` so the UI can warn.
 
 ## Environment Variables
 

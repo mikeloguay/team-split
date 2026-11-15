@@ -27,20 +27,27 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export interface Player {
   name: string
   level: number
+  /** Exclusion labels: players sharing a label are kept in different teams. */
+  labels: string[]
 }
 
 export interface SplitResult {
   team1: { players: string[] }
   team2: { players: string[] }
+  /** Labels that could not be honoured (only when no valid split exists). */
+  violatedLabels: string[]
 }
 
 export const getPlayers = () => request<Player[]>('/players')
-export const createPlayer = (name: string, level: number) =>
-  request<Player>('/players', { method: 'POST', body: JSON.stringify({ name, level }) })
-export const updatePlayer = (name: string, level: number) =>
+export const createPlayer = (name: string, level: number, labels: string[]) =>
+  request<Player>('/players', {
+    method: 'POST',
+    body: JSON.stringify({ name, level, labels }),
+  })
+export const updatePlayer = (name: string, level: number, labels: string[]) =>
   request<Player>(`/players/${encodeURIComponent(name)}`, {
     method: 'PUT',
-    body: JSON.stringify({ level }),
+    body: JSON.stringify({ level, labels }),
   })
 export const deletePlayer = (name: string) =>
   request<null>(`/players/${encodeURIComponent(name)}`, { method: 'DELETE' })

@@ -1,5 +1,8 @@
 namespace TeamSplit.Api;
 
-public readonly record struct SplitResponse(HashSet<VersusResponse> Versuses);
-public readonly record struct VersusResponse(TeamResponse Team1, TeamResponse Team2);
-public readonly record struct TeamResponse(HashSet<string> Players);
+public readonly record struct VersusResponse(
+    TeamResponse Team1,
+    TeamResponse Team2,
+    IReadOnlyList<string> ViolatedLabels);
+
+public readonly record struct TeamResponse(IReadOnlyList<string> Players);
