@@ -3,10 +3,57 @@ const BASE_URL =
     ? 'http://localhost:8080'
     : 'https://teamsplit-api.onrender.com'
 
-let authToken: string | null = null
+const TOKEN_STORAGE_KEY = 'teamsplit.token'
+
+function readStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+let authToken: string | null = readStoredToken()
+
+export function getAuthToken(): string | null {
+  return authToken
+}
 
 export function setAuthToken(token: string | null) {
   authToken = token
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token)
+    else localStorage.removeItem(TOKEN_STORAGE_KEY)
+  } catch {
+    // Storage can be unavailable (private mode); the session then lasts for this tab only.
+  }
+}
+
+export interface AuthClaims {
+  name?: string
+  picture?: string
+  /** Expiry as a Unix timestamp in seconds. */
+  exp?: number
+}
+
+export function parseJwt(token: string): AuthClaims {
+  const payload = token.split('.')[1]
+  const bytes = Uint8Array.from(
+    atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
+    (c) => c.charCodeAt(0),
+  )
+  return JSON.parse(new TextDecoder().decode(bytes)) as AuthClaims
+}
+
+/** Trades a Google ID token for the API's long-lived session token. */
+export async function exchangeGoogleCredential(credential: string): Promise<string> {
+  const res = await fetch(`${BASE_URL}/auth/google`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${credential}` },
+  })
+
+  if (!res.ok) throw new Error('No se pudo iniciar sesión')
+  return ((await res.json()) as { token: string }).token
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

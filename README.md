@@ -23,7 +23,9 @@ Web application that splits a list of team players into two balanced teams based
 
 ## Environment variables
 
-**Backend:** `DATABASE_URL`, `GOOGLE_CLIENT_ID`
+**Backend:** `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `AUTH_SECRET`
+
+`AUTH_SECRET` signs the 30-day session tokens (any long random string). When it is unset the API starts with a random key and logs a warning, so sessions end on every restart — always set it in production.
 
 **Frontend:** `VITE_GOOGLE_CLIENT_ID` — create `frontend/.env.local`:
 ```

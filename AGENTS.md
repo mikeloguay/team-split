@@ -15,7 +15,7 @@ This file provides guidance to agents working with code in this repository.
 |---|---|
 | Backend | .NET 10, ASP.NET Core Minimal API |
 | Database | PostgreSQL + EF Core (Npgsql) |
-| Auth | Google OAuth 2.0 (JWT) |
+| Auth | Google OAuth 2.0 + 30-day API session tokens |
 | Frontend | React 19 + TypeScript + Vite |
 
 ## Commands
@@ -68,6 +68,7 @@ dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-projec
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `POST` | `/auth/google` | Exchanges a Google ID token for a 30-day API session token |
 | `GET` | `/players` | Lists the authenticated user's players (`name`, `level`, `labels`) |
 | `GET` | `/players/{name}` | Returns one player |
 | `POST` | `/players` | Accepts `{name, level, labels}` and creates a player |
@@ -76,7 +77,11 @@ dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-projec
 | `POST` | `/players/split` | Accepts `{players: string[]}`, returns `{team1, team2, violatedLabels}` |
 | `GET` | `/scalar` | Scalar API docs UI |
 
-All endpoints require a Google JWT (`Authorization: Bearer …`). Errors are normalized to RFC 7807 `ProblemDetails` via a global exception handler. An odd player count throws `ArgumentException` → 400. Unknown player names in a split request are ignored.
+All endpoints except `/auth/google` require the API's session token (`Authorization: Bearer …`). The session token is obtained by posting a Google ID token to `/auth/google`; it lasts 30 days. Errors are normalized to RFC 7807 `ProblemDetails` via a global exception handler. An odd player count throws `ArgumentException` → 400. Unknown player names in a split request are ignored.
+
+### Authentication
+
+Google Sign-In returns a short-lived (≈1 h) Google ID token. The frontend immediately posts it to `/auth/google`, which verifies it and returns an API-signed token valid for 30 days. That token is stored in `localStorage` (`teamsplit.token`) and sent as a bearer token, so reloads and later visits reuse the session; a `401` clears it and shows the login screen.
 
 ### Frontend (`frontend/`)
 
@@ -96,7 +101,9 @@ Players are stored in PostgreSQL (`PlayerEntity`, scoped to the Google `sub` cla
 
 ## Environment Variables
 
-**Backend:** `DATABASE_URL`, `GOOGLE_CLIENT_ID`
+**Backend:** `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `AUTH_SECRET`
+
+`AUTH_SECRET` signs the 30-day session tokens (any long random string). When it is unset the API starts with a random key and logs a warning, so sessions end on every restart — always set it in production.
 
 **Frontend:** `VITE_GOOGLE_CLIENT_ID` — create `frontend/.env.local`:
 ```

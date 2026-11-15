@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using TeamSplit;
 using TeamSplit.Api;
@@ -32,8 +34,26 @@ builder.Services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connectionStrin
 var googleClientId = builder.Configuration["GOOGLE_CLIENT_ID"]
     ?? throw new InvalidOperationException("GOOGLE_CLIENT_ID not configured");
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+var startupLogger = LoggerFactory.Create(logging => logging.AddSimpleConsole()).CreateLogger("Startup");
+var authSigningKey = AuthTokenService.ResolveSigningKey(builder.Configuration, startupLogger);
+
+builder.Services.AddSingleton(new AuthTokenService(authSigningKey));
+
+builder.Services.AddAuthentication(AuthTokenService.AppScheme)
+    // Long-lived session tokens issued by this API.
+    .AddJwtBearer(AuthTokenService.AppScheme, options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = AuthTokenService.Issuer,
+            ValidAudience = AuthTokenService.Audience,
+            IssuerSigningKey = authSigningKey,
+            ValidateIssuerSigningKey = true,
+        };
+    })
+    // Google ID tokens, only accepted by the /auth/google exchange endpoint.
+    .AddJwtBearer(AuthTokenService.GoogleScheme, options =>
     {
         options.Authority = "https://accounts.google.com";
         options.Audience = googleClientId;
@@ -81,6 +101,15 @@ app.UseAuthorization();
 
 app.MapOpenApi();
 app.MapScalarApiReference();
+
+// Exchanges a verified Google ID token for a 30-day session token.
+app.MapPost("/auth/google", async (HttpContext ctx, AuthTokenService tokens) =>
+{
+    var result = await ctx.AuthenticateAsync(AuthTokenService.GoogleScheme);
+    return result.Succeeded && result.Principal is not null
+        ? Results.Ok(new AuthResponse(tokens.CreateToken(result.Principal)))
+        : Results.Unauthorized();
+});
 
 app.MapGet("/players", async (AppDbContext db, HttpContext ctx) =>
 {

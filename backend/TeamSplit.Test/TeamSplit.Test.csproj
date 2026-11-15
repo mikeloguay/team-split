@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TeamSplit\TeamSplit.csproj" />
+    <ProjectReference Include="..\TeamSplit.Api\TeamSplit.Api.csproj" />
   </ItemGroup>
 
 </Project>

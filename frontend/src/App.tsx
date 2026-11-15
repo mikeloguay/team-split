@@ -4,7 +4,7 @@ import type { CredentialResponse } from '@react-oauth/google'
 import Players from './components/Players'
 import Splitter from './components/Splitter'
 import Login from './components/Login'
-import { getPlayers, setAuthToken, type Player } from './api'
+import { getPlayers, getAuthToken, setAuthToken, parseJwt, exchangeGoogleCredential, type Player } from './api'
 
 function usePath() {
   const [path, setPath] = useState(window.location.pathname)
@@ -28,18 +28,22 @@ interface User {
   picture: string
 }
 
-interface JwtPayload {
-  name: string
-  picture: string
-}
+/** Restores the previous session from the token stored in the browser. */
+function restoreSession(): User | null {
+  const token = getAuthToken()
+  if (!token) return null
 
-function parseJwt(token: string): JwtPayload {
-  const payload = token.split('.')[1]
-  const bytes = Uint8Array.from(
-    atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
-    (c) => c.charCodeAt(0),
-  )
-  return JSON.parse(new TextDecoder().decode(bytes)) as JwtPayload
+  try {
+    const claims = parseJwt(token)
+    if (claims.exp !== undefined && claims.exp * 1000 <= Date.now()) {
+      setAuthToken(null)
+      return null
+    }
+    return { name: claims.name ?? '', picture: claims.picture ?? '' }
+  } catch {
+    setAuthToken(null)
+    return null
+  }
 }
 
 export default function App() {
@@ -47,7 +51,7 @@ export default function App() {
   const [players, setPlayers] = useState<Player[]>([])
   const [playersLoading, setPlayersLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<User | null>(restoreSession)
   const [menuOpen, setMenuOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
 
@@ -55,6 +59,7 @@ export default function App() {
     setUser(null)
     setAuthToken(null)
     setPlayers([])
+    setError(null)
   }, [])
 
   const loadPlayers = useCallback(async () => {
@@ -94,15 +99,21 @@ export default function App() {
     setNavOpen(false)
   }
 
-  function handleLogin({ credential }: CredentialResponse) {
+  async function handleLogin({ credential }: CredentialResponse) {
     if (!credential) return
-    const payload = parseJwt(credential)
-    setUser({ name: payload.name, picture: payload.picture })
-    setAuthToken(credential)
+    try {
+      const token = await exchangeGoogleCredential(credential)
+      const claims = parseJwt(token)
+      setAuthToken(token)
+      setError(null)
+      setUser({ name: claims.name ?? '', picture: claims.picture ?? '' })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión')
+    }
   }
 
   if (!user) {
-    return <Login onLogin={handleLogin} />
+    return <Login onLogin={handleLogin} error={error} />
   }
 
   return (
