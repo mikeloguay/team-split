@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="TeamSplit.Api/TeamSplit.Api.csproj" />
+  <Project Path="TeamSplit.Test/TeamSplit.Test.csproj" />
+  <Project Path="TeamSplit/TeamSplit.csproj" />
+</Solution>
