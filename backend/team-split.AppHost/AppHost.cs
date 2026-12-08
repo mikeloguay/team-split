@@ -23,6 +23,8 @@ builder.AddViteApp("web", "../../frontend")
     .WithReference(api)
     .WaitFor(api)
     .WithEnvironment("VITE_API_URL", api.GetEndpoint("http"))
+    // Pin to 7070 so it matches the Google OAuth "Authorized JavaScript origin" configured for local dev.
+    .WithEndpoint("http", e => e.Port = 7070)
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();
