@@ -6,7 +6,11 @@ EXPOSE 8080
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
+# Copy central package management + project files first for a cache-friendly restore.
+COPY ["Directory.Packages.props", "./"]
 COPY ["TeamSplit.Api/TeamSplit.Api.csproj", "TeamSplit.Api/"]
+COPY ["TeamSplit/TeamSplit.csproj", "TeamSplit/"]
+COPY ["TeamSplit.ServiceDefaults/TeamSplit.ServiceDefaults.csproj", "TeamSplit.ServiceDefaults/"]
 RUN dotnet restore "./TeamSplit.Api/TeamSplit.Api.csproj"
 COPY . .
 WORKDIR "/src/TeamSplit.Api"
