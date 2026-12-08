@@ -10,6 +10,8 @@ using TeamSplit.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole(options =>
 {
@@ -66,14 +68,17 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy
-            .WithOrigins(
-                "https://teamsplit.onrender.com",
-                "http://localhost:7070",
-                "http://localhost:5500"
-            )
-            .WithMethods("GET", "POST", "PUT", "DELETE")
-            .AllowAnyHeader();
+        if (builder.Environment.IsDevelopment())
+        {
+            // In local dev the frontend may run on an Aspire-assigned port, so allow any localhost origin.
+            policy.SetIsOriginAllowed(origin => new Uri(origin).Host == "localhost");
+        }
+        else
+        {
+            policy.WithOrigins("https://teamsplit.onrender.com");
+        }
+
+        policy.WithMethods("GET", "POST", "PUT", "DELETE").AllowAnyHeader();
     });
 });
 
@@ -99,6 +104,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapDefaultEndpoints();
 app.MapOpenApi();
 app.MapScalarApiReference();
 

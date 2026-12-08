@@ -1,7 +1,10 @@
+// When running under Aspire the AppHost injects the API endpoint as VITE_API_URL.
+// Fall back to the conventional local/prod URLs for standalone dev and deployments.
 const BASE_URL =
-  window.location.hostname === 'localhost'
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  (window.location.hostname === 'localhost'
     ? 'http://localhost:8080'
-    : 'https://teamsplit-api.onrender.com'
+    : 'https://teamsplit-api.onrender.com')
 
 const TOKEN_STORAGE_KEY = 'teamsplit.token'
 

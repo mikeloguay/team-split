@@ -4,7 +4,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="team-split.AppHost/team-split.AppHost.csproj" />
   <Project Path="TeamSplit.Api/TeamSplit.Api.csproj" />
+  <Project Path="TeamSplit.ServiceDefaults/TeamSplit.ServiceDefaults.csproj" />
   <Project Path="TeamSplit.Test/TeamSplit.Test.csproj" />
   <Project Path="TeamSplit/TeamSplit.csproj" />
 </Solution>
