@@ -157,6 +157,11 @@ button:disabled {
   cursor: not-allowed;
 }
 
+button:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 2px;
+}
+
 /* Inputs */
 input[type='text'],
 input:not([type]),
@@ -241,39 +246,115 @@ tbody td { padding: 0.6rem 0.5rem; }
 }
 
 /* Player selection */
-.select-all-label {
+.section-head {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.section-head h2 { margin-bottom: 0; }
+
+button.link-btn {
+  background: none;
+  border: none;
+  padding: 0.15rem 0;
+  color: #15803d;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #15803d;
+  gap: 0.35rem;
+}
+
+button.link-btn:hover:not(:disabled) {
+  background: none;
+  color: #166534;
+  text-decoration: underline;
+}
+
+.selection-summary {
+  font-size: 0.8rem;
+  color: #6b7280;
   margin-bottom: 0.875rem;
-  cursor: pointer;
 }
 
 .player-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 0.35rem;
-  margin-bottom: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
 }
 
-.player-grid label {
+.player-card {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  background: white;
+  color: #111;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
   font-size: 0.875rem;
-  cursor: pointer;
-  padding: 0.2rem 0.3rem;
-  border-radius: 4px;
-  transition: background 0.1s;
+  text-align: left;
+  white-space: normal;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
 }
 
-.player-name { font-weight: 500; }
+.player-card:hover:not(:disabled) {
+  background: #f0fdf4;
+  border-color: #4ade80;
+}
 
-.player-grid label:hover { background: #f0fdf4; }
+.player-card.selected {
+  background: #ecfdf5;
+  border-color: #16a34a;
+  box-shadow: inset 0 0 0 1px #16a34a;
+}
+
+.player-card-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.05rem;
+  border: 1.5px solid #bbf7d0;
+  border-radius: 50%;
+  color: white;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.player-card.selected .player-card-check {
+  background: #16a34a;
+  border-color: #16a34a;
+}
+
+.player-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.player-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.player-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: #b45309;
+  margin: -0.45rem 0 1rem;
+}
 
 .split-btn {
   width: 100%;
@@ -584,7 +665,7 @@ tbody td { padding: 0.6rem 0.5rem; }
   }
 
   .player-grid {
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    grid-template-columns: 1fr;
   }
 
   .teams {

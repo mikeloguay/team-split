@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Shuffle, Users, AlertTriangle } from 'lucide-react'
+import { Shuffle, Users, AlertTriangle, Check, ListChecks } from 'lucide-react'
 import { splitTeams, type Player, type SplitResult } from '../api'
 
 interface SplitterProps {
@@ -13,19 +13,25 @@ export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  const allSelected = players.length > 0 && selected.size === players.length
+  const oddSelection = selected.size > 1 && selected.size % 2 !== 0
+
   function toggle(name: string) {
+    setResult(null)
+    setError(null)
     setSelected((prev) => {
       const next = new Set(prev)
-      next.has(name) ? next.delete(name) : next.add(name)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
       return next
     })
   }
 
-  function toggleAll(checked: boolean) {
-    setSelected(checked ? new Set(players.map((p) => p.name)) : new Set())
+  function toggleAll() {
+    setResult(null)
+    setError(null)
+    setSelected(allSelected ? new Set() : new Set(players.map((p) => p.name)))
   }
-
-  const allSelected = players.length > 0 && selected.size === players.length
 
   async function handleSplit() {
     setError(null)
@@ -55,44 +61,66 @@ export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
 
   return (
     <section>
-      <h2>Seleccionar jugadores</h2>
+      <div className="section-head">
+        <h2>Seleccionar jugadores</h2>
+        <button type="button" className="link-btn" onClick={toggleAll}>
+          <ListChecks size={16} />
+          {allSelected ? 'Quitar selección' : 'Seleccionar todos'}
+        </button>
+      </div>
+
+      <p className="selection-summary" aria-live="polite">
+        {selected.size === 0
+          ? 'Pulsa sobre los jugadores que quieras emparejar.'
+          : `${selected.size} de ${players.length} seleccionados`}
+      </p>
 
       {error && <p className="error">{error}</p>}
 
-      <label className="select-all-label">
-        <input
-          type="checkbox"
-          checked={allSelected}
-          onChange={(e) => toggleAll(e.target.checked)}
-        />
-        Seleccionar todos ({players.length})
-      </label>
-
       <div className="player-grid">
-        {players.map((p) => (
-          <label key={p.name}>
-            <input
-              type="checkbox"
-              checked={selected.has(p.name)}
-              onChange={() => toggle(p.name)}
-            />
-            <span className="player-name">{p.name}</span>
-            {p.labels.map((label) => (
-              <span key={label} className="label-chip">
-                {label}
+        {players.map((p) => {
+          const isSelected = selected.has(p.name)
+          return (
+            <button
+              key={p.name}
+              type="button"
+              className={`player-card${isSelected ? ' selected' : ''}`}
+              aria-pressed={isSelected}
+              onClick={() => toggle(p.name)}
+            >
+              <span className="player-card-check" aria-hidden="true">
+                {isSelected && <Check size={14} strokeWidth={3} />}
               </span>
-            ))}
-          </label>
-        ))}
+              <span className="player-card-body">
+                <span className="player-name">{p.name}</span>
+                {p.labels.length > 0 && (
+                  <span className="player-labels">
+                    {p.labels.map((label) => (
+                      <span key={label} className="label-chip">{label}</span>
+                    ))}
+                  </span>
+                )}
+              </span>
+            </button>
+          )
+        })}
       </div>
+
+      {oddSelection && (
+        <p className="hint">
+          Selecciona un número par de jugadores para repartirlos en dos equipos.
+        </p>
+      )}
 
       <button
         className="split-btn"
         onClick={handleSplit}
-        disabled={selected.size < 2 || loading}
+        disabled={selected.size < 2 || oddSelection || loading}
       >
         {loading ? <div className="spinner spinner-sm" /> : <Shuffle size={18} />}
-        {loading ? 'Haciendo los equipos…' : `Hacer los equipos (${selected.size} jugadores)`}
+        {loading
+          ? 'Haciendo los equipos…'
+          : `Hacer los equipos (${selected.size} ${selected.size === 1 ? 'jugador' : 'jugadores'})`}
       </button>
 
       {result && result.violatedLabels.length > 0 && (
