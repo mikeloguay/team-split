@@ -399,12 +399,46 @@ button.link-btn:hover:not(:disabled) {
 }
 
 /* Teams result */
+.teams-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 2px solid #bbf7d0;
+  padding-top: 1.1rem;
+  margin-bottom: 0.9rem;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  background: #16a34a;
+  color: white;
+  border-color: #16a34a;
+}
+
+.share-btn:hover:not(:disabled) {
+  background: #15803d;
+  border-color: #15803d;
+}
+
+.share-btn .spinner-sm {
+  border-color: rgba(255, 255, 255, 0.4);
+  border-top-color: white;
+}
+
+.share-note {
+  font-size: 0.8rem;
+  color: #15803d;
+  margin: -0.4rem 0 0.9rem;
+}
+
 .teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  border-top: 2px solid #bbf7d0;
-  padding-top: 1.25rem;
 }
 
 .team {
@@ -666,6 +700,11 @@ button.link-btn:hover:not(:disabled) {
 
   .player-grid {
     grid-template-columns: 1fr;
+  }
+
+  .share-btn {
+    flex: 1;
+    justify-content: center;
   }
 
   .teams {
