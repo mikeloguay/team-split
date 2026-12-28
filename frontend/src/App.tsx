@@ -3,6 +3,7 @@ import { Menu } from 'lucide-react'
 import type { CredentialResponse } from '@react-oauth/google'
 import Players from './components/Players'
 import Splitter from './components/Splitter'
+import Matches from './components/Matches'
 import Login from './components/Login'
 import { getPlayers, getAuthToken, setAuthToken, parseJwt, exchangeGoogleCredential, type Player } from './api'
 
@@ -137,6 +138,9 @@ export default function App() {
                 <button className={path === '/players' ? 'active' : ''} onClick={() => goTo('/players')}>
                   Mis jugadores
                 </button>
+                <button className={path === '/matches' ? 'active' : ''} onClick={() => goTo('/matches')}>
+                  Partidos
+                </button>
               </div>
             )}
           </div>
@@ -169,7 +173,14 @@ export default function App() {
       ) : (
         <>
           {path === '/players' && <Players players={players} onRefresh={loadPlayers} onGoHome={() => goTo('/')} />}
-          {path !== '/players' && <Splitter players={players} onGoToPlayers={() => goTo('/players')} />}
+          {path === '/matches' && <Matches onGoHome={() => goTo('/')} />}
+          {path !== '/players' && path !== '/matches' && (
+            <Splitter
+              players={players}
+              onGoToPlayers={() => goTo('/players')}
+              onGoToMatches={() => goTo('/matches')}
+            />
+          )}
         </>
       )}
     </div>

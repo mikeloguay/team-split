@@ -82,11 +82,40 @@ export interface Player {
 }
 
 export interface SplitResult {
+  /** Id of the match automatically saved when the teams were created. */
+  matchId: number
   team1: { players: string[] }
   team2: { players: string[] }
   /** Labels that could not be honoured (only when no valid split exists). */
   violatedLabels: string[]
 }
+
+export interface Match {
+  id: number
+  /** ISO date (yyyy-MM-dd). */
+  date: string
+  team1: string[]
+  team2: string[]
+  /** Both null until the result is entered. */
+  team1Goals: number | null
+  team2Goals: number | null
+}
+
+export function todayLocalDate(): string {
+  const now = new Date()
+  const day = String(now.getDate()).padStart(2, '0')
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+export const getMatches = () => request<Match[]>('/matches')
+export const updateMatchResult = (id: number, team1Goals: number | null, team2Goals: number | null) =>
+  request<Match>(`/matches/${id}/result`, {
+    method: 'PUT',
+    body: JSON.stringify({ team1Goals, team2Goals }),
+  })
+export const deleteMatch = (id: number) =>
+  request<null>(`/matches/${id}`, { method: 'DELETE' })
 
 export const getPlayers = () => request<Player[]>('/players')
 export const createPlayer = (name: string, level: number, labels: string[]) =>
@@ -101,5 +130,8 @@ export const updatePlayer = (name: string, level: number, labels: string[]) =>
   })
 export const deletePlayer = (name: string) =>
   request<null>(`/players/${encodeURIComponent(name)}`, { method: 'DELETE' })
-export const splitTeams = (players: string[]) =>
-  request<SplitResult>('/players/split', { method: 'POST', body: JSON.stringify({ players }) })
+export const splitTeams = (players: string[], date = todayLocalDate()) =>
+  request<SplitResult>('/players/split', {
+    method: 'POST',
+    body: JSON.stringify({ players, date }),
+  })

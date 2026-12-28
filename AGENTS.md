@@ -46,7 +46,7 @@ npm run preview      # Preview production build
 Three projects in the solution:
 
 - **`TeamSplit`** — Core library. Contains domain models (`Player`, `Team`, `Versus`), `SplitOutcome`, and the `TeamSplitter` algorithm. No external dependencies.
-- **`TeamSplit.Api`** — ASP.NET Core Minimal API backed by PostgreSQL/EF Core. Exposes endpoints and depends on the core library.
+- **`TeamSplit.Api`** — ASP.NET Core Minimal API backed by PostgreSQL/EF Core. Exposes endpoints, persists players and matches, and depends on the core library.
 - **`TeamSplit.Test`** — xUnit tests for the algorithm.
 
 ### Algorithm (`backend/TeamSplit/TeamSplitter.cs`)
@@ -74,7 +74,10 @@ dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-projec
 | `POST` | `/players` | Accepts `{name, level, labels}` and creates a player |
 | `PUT` | `/players/{name}` | Accepts `{level, labels}` and updates a player |
 | `DELETE` | `/players/{name}` | Deletes a player |
-| `POST` | `/players/split` | Accepts `{players: string[]}`, returns `{team1, team2, violatedLabels}` |
+| `POST` | `/players/split` | Accepts `{players: string[], date?: "yyyy-MM-dd"}`, returns `{matchId, team1, team2, violatedLabels}` and automatically saves the match with both goal counts `null` |
+| `GET` | `/matches` | Lists the authenticated user's matches (newest first): `{id, date, team1, team2, team1Goals, team2Goals}` |
+| `PUT` | `/matches/{id}/result` | Accepts `{team1Goals: int? \| null, team2Goals: int? \| null}` (both ≥ 0, both set or both null) and updates the result |
+| `DELETE` | `/matches/{id}` | Deletes one of the authenticated user's matches |
 | `GET` | `/scalar` | Scalar API docs UI |
 
 All endpoints except `/auth/google` require the API's session token (`Authorization: Bearer …`). The session token is obtained by posting a Google ID token to `/auth/google`; it lasts 30 days. Errors are normalized to RFC 7807 `ProblemDetails` via a global exception handler. An odd player count throws `ArgumentException` → 400. Unknown player names in a split request are ignored.
@@ -88,10 +91,11 @@ Google Sign-In returns a short-lived (≈1 h) Google ID token. The frontend imme
 React SPA using TypeScript. Player selection state is persisted in `localStorage`.
 
 Key files:
-- `frontend/src/App.tsx` — Root component
+- `frontend/src/App.tsx` — Root component and navigation (Home, Mis jugadores, Partidos)
 - `frontend/src/api.ts` — API client (includes `fetchWithRetry` for Render cold starts)
-- `frontend/src/components/Players.tsx` — Player selection UI
+- `frontend/src/components/Players.tsx` — Player management UI
 - `frontend/src/components/Splitter.tsx` — Player selection, WhatsApp list import and team display
+- `frontend/src/components/Matches.tsx` — Matches table and inline result editing
 - `frontend/src/whatsappList.ts` — Parses numbered WhatsApp lists (entries 1–10) and fuzzy-matches names to players (unit tests in `frontend/tests/`, run with `npm test`)
 
 ### Player Data
@@ -99,6 +103,10 @@ Key files:
 Players are stored in PostgreSQL (`PlayerEntity`, scoped to the Google `sub` claim) and are fully managed through the UI/API. Each player has a `Name`, a numeric `Level` and a list of exclusion `Labels`.
 
 **Exclusion labels:** if two players share a label (e.g. `goalkeeper`), the splitter keeps them in different teams. A player can have several labels. When a label is shared by more than two players it can no longer be satisfied; the API still returns the best-effort split plus `violatedLabels` so the UI can warn.
+
+### Match Data
+
+Matches are stored in PostgreSQL (`MatchEntity`, scoped to the Google `sub` claim) with a `Date` (`DateOnly`), the two participating teams as `text[]`, and separate nullable integer columns `Team1Goals` / `Team2Goals`. Calling `POST /players/split` always inserts a match dated today (or the optional `date` sent by the frontend, in the user's local timezone) with both goal counts `null`. The **Partidos** screen lists them newest first and distinguishes the first result entry («Introducir resultado» / «Guardar», boxes initialized to `0`) from later edits («Editar resultado» / «Actualizar», boxes prefilled with the saved goals). Goals use numeric inputs validated as integers ≥ 0 in both client and server; clearing both resets to pending, and matches can be deleted with confirmation.
 
 ## Environment Variables
 

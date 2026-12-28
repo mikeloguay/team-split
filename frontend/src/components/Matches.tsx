@@ -1,0 +1,271 @@
+import { useState, useEffect } from 'react'
+import { Trophy, Pencil, Check, X, RefreshCw, Shuffle, Trash2 } from 'lucide-react'
+import { getMatches, updateMatchResult, deleteMatch, type Match } from '../api'
+
+interface MatchesProps {
+  onGoHome: () => void
+}
+
+function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${iso}T12:00:00`))
+}
+
+function isFirstResult(match: Match): boolean {
+  return match.team1Goals === null && match.team2Goals === null
+}
+
+/** null for blank, a non-negative integer for digits, undefined when invalid. */
+function parseGoals(value: string): number | null | undefined {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (!/^\d+$/.test(trimmed)) return undefined
+  const goals = Number(trimmed)
+  return Number.isSafeInteger(goals) && goals <= 2147483647 ? goals : undefined
+}
+
+export default function Matches({ onGoHome }: MatchesProps) {
+  const [matches, setMatches] = useState<Match[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editGoals1, setEditGoals1] = useState('0')
+  const [editGoals2, setEditGoals2] = useState('0')
+  const [editBadInput, setEditBadInput] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function load() {
+    setLoading(true)
+    try {
+      setMatches(await getMatches())
+      setError(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error desconocido')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  function startEdit(match: Match) {
+    setEditingId(match.id)
+    setEditGoals1(match.team1Goals !== null ? String(match.team1Goals) : '0')
+    setEditGoals2(match.team2Goals !== null ? String(match.team2Goals) : '0')
+    setEditBadInput(false)
+    setEditError(null)
+    setError(null)
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setEditBadInput(false)
+    setEditError(null)
+  }
+
+  function handleGoalsChange(setter: (value: string) => void, e: React.ChangeEvent<HTMLInputElement>) {
+    if (e.target.validity.badInput) {
+      setEditBadInput(true)
+      return
+    }
+    setEditBadInput(false)
+    setter(e.target.value)
+  }
+
+  async function saveResult(id: number) {
+    if (editBadInput) {
+      setEditError('Introduce números enteros mayores o iguales que 0.')
+      return
+    }
+    const team1Goals = parseGoals(editGoals1)
+    const team2Goals = parseGoals(editGoals2)
+    if (team1Goals === undefined || team2Goals === undefined) {
+      setEditError('Introduce números enteros mayores o iguales que 0.')
+      return
+    }
+    if ((team1Goals === null) !== (team2Goals === null)) {
+      setEditError('Introduce los goles de ambos equipos o deja las dos cajas vacías.')
+      return
+    }
+
+    setSaving(true)
+    setEditError(null)
+    setError(null)
+    try {
+      const updated = await updateMatchResult(id, team1Goals, team2Goals)
+      setMatches((prev) => prev.map((m) => (m.id === id ? updated : m)))
+      cancelEdit()
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : 'Error desconocido')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function handleEditKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' && editingId !== null) {
+      e.preventDefault()
+      void saveResult(editingId)
+    }
+    if (e.key === 'Escape') cancelEdit()
+  }
+
+  async function handleDelete(match: Match) {
+    if (!window.confirm(`¿Borrar el partido del ${formatDate(match.date)}?`)) return
+    setError(null)
+    try {
+      await deleteMatch(match.id)
+      setMatches((prev) => prev.filter((m) => m.id !== match.id))
+      if (editingId === match.id) cancelEdit()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error desconocido')
+    }
+  }
+
+  return (
+    <section className="matches-section">
+      <div className="section-head">
+        <h2>Partidos</h2>
+        <button type="button" className="link-btn" onClick={() => void load()} disabled={loading}>
+          <RefreshCw size={15} />
+          Actualizar
+        </button>
+      </div>
+
+      {error && <p className="error">{error}</p>}
+
+      {loading ? (
+        <div className="loading-state">
+          <div className="spinner" />
+          Cargando partidos…
+        </div>
+      ) : matches.length === 0 ? (
+        <div className="empty-state">
+          <Trophy size={48} strokeWidth={1.5} />
+          <h2>Todavía no hay partidos</h2>
+          <p>Al hacer los equipos se guardará el partido aquí, a la espera del resultado.</p>
+          <button className="split-btn" onClick={onGoHome}>
+            <Shuffle size={18} />
+            Ir a hacer equipos
+          </button>
+        </div>
+      ) : (
+        <div className="matches-table-wrap">
+          <table className="matches-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Equipo 1</th>
+                <th>Equipo 2</th>
+                <th>Resultado</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {matches.map((match) => (
+                <tr key={match.id}>
+                  <td className="match-date">{formatDate(match.date)}</td>
+                  <td>
+                    <ul className="match-players">
+                      {match.team1.map((name) => <li key={name}>{name}</li>)}
+                    </ul>
+                  </td>
+                  <td>
+                    <ul className="match-players">
+                      {match.team2.map((name) => <li key={name}>{name}</li>)}
+                    </ul>
+                  </td>
+                  <td className="match-result-cell">
+                    {editingId === match.id ? (
+                      <>
+                        <span className="result-mode-label">
+                          {isFirstResult(match) ? 'Introducir resultado' : 'Editar resultado'}
+                        </span>
+                        <div className="result-edit">
+                          <div className="result-goals">
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={editGoals1}
+                              onChange={(e) => handleGoalsChange(setEditGoals1, e)}
+                              onKeyDown={handleEditKeyDown}
+                              aria-label="Goles equipo 1"
+                            />
+                            <span className="result-dash">-</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={editGoals2}
+                              onChange={(e) => handleGoalsChange(setEditGoals2, e)}
+                              onKeyDown={handleEditKeyDown}
+                              aria-label="Goles equipo 2"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="link-btn"
+                            onClick={() => void saveResult(match.id)}
+                            disabled={saving}
+                            aria-label={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
+                            title={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
+                          >
+                            <Check size={16} />
+                            {isFirstResult(match) ? 'Guardar' : 'Actualizar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={cancelEdit}
+                            aria-label="Cancelar"
+                            title="Cancelar"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                        {editError && <p className="result-edit-error">{editError}</p>}
+                      </>
+                    ) : (
+                      <div className="result-display">
+                        {match.team1Goals !== null && match.team2Goals !== null
+                          ? <strong className="result-value">{match.team1Goals} - {match.team2Goals}</strong>
+                          : <span className="pending-badge">Pendiente</span>}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => startEdit(match)}
+                        >
+                          <Pencil size={13} />
+                          {isFirstResult(match) ? 'Introducir' : 'Editar'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                  <td className="match-actions">
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() => void handleDelete(match)}
+                      aria-label="Borrar partido"
+                      title="Borrar partido"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}

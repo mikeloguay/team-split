@@ -205,11 +205,75 @@ app.MapPost("/players/split", async (ITeamSplitter teamSplitter, AppDbContext db
         .ToHashSet();
 
     SplitOutcome outcome = teamSplitter.Split(players);
+    List<string> team1 = [.. outcome.Versus.Team1.Players.Select(p => p.Name).OrderBy(p => p)];
+    List<string> team2 = [.. outcome.Versus.Team2.Players.Select(p => p.Name).OrderBy(p => p)];
+
+    var match = new MatchEntity
+    {
+        UserId = userId,
+        Date = request.Date ?? DateOnly.FromDateTime(DateTime.UtcNow),
+        Team1 = team1,
+        Team2 = team2
+    };
+    db.Matches.Add(match);
+    await db.SaveChangesAsync();
+
     return new VersusResponse(
-        new TeamResponse([.. outcome.Versus.Team1.Players.Select(p => p.Name).OrderBy(p => p)]),
-        new TeamResponse([.. outcome.Versus.Team2.Players.Select(p => p.Name).OrderBy(p => p)]),
+        match.Id,
+        new TeamResponse(team1),
+        new TeamResponse(team2),
         outcome.ViolatedLabels
     );
+}).RequireAuthorization();
+
+app.MapGet("/matches", async (AppDbContext db, HttpContext ctx) =>
+{
+    var userId = ctx.User.FindFirst("sub")!.Value;
+    var matches = await db.Matches
+        .Where(m => m.UserId == userId)
+        .OrderByDescending(m => m.Date)
+        .ThenByDescending(m => m.Id)
+        .ToListAsync();
+
+    return matches.Select(m => new MatchResponse(m.Id, m.Date, m.Team1, m.Team2, m.Team1Goals, m.Team2Goals));
+}).RequireAuthorization();
+
+app.MapPut("/matches/{id}/result", async (int id, UpdateMatchResultRequest request,
+    AppDbContext db, HttpContext ctx) =>
+{
+    if (request.Team1Goals is < 0 || request.Team2Goals is < 0)
+        return Results.Problem(
+            detail: "Los goles deben ser números enteros mayores o iguales que 0.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Resultado inválido");
+
+    if (request.Team1Goals.HasValue != request.Team2Goals.HasValue)
+        return Results.Problem(
+            detail: "Indica los goles de ambos equipos o deja ambas cajas vacías.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Resultado inválido");
+
+    var userId = ctx.User.FindFirst("sub")!.Value;
+    var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+    if (match is null) return Results.NotFound();
+
+    match.Team1Goals = request.Team1Goals;
+    match.Team2Goals = request.Team2Goals;
+    await db.SaveChangesAsync();
+
+    return Results.Ok(new MatchResponse(
+        match.Id, match.Date, match.Team1, match.Team2, match.Team1Goals, match.Team2Goals));
+}).RequireAuthorization();
+
+app.MapDelete("/matches/{id}", async (int id, AppDbContext db, HttpContext ctx) =>
+{
+    var userId = ctx.User.FindFirst("sub")!.Value;
+    var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+    if (match is null) return Results.NotFound();
+
+    db.Matches.Remove(match);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
 }).RequireAuthorization();
 
 app.Run();

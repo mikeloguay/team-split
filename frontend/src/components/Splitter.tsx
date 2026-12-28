@@ -10,9 +10,10 @@ import { parseWhatsAppList, matchPlayers, type ImportResult } from '../whatsappL
 interface SplitterProps {
   players: Player[]
   onGoToPlayers: () => void
+  onGoToMatches: () => void
 }
 
-export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
+export default function Splitter({ players, onGoToPlayers, onGoToMatches }: SplitterProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [result, setResult] = useState<SplitResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -227,6 +228,15 @@ export default function Splitter({ players, onGoToPlayers }: SplitterProps) {
             ? 'Haciendo los equipos…'
             : `Hacer los equipos (${selected.size} ${selected.size === 1 ? 'jugador' : 'jugadores'})`}
         </button>
+
+        {result && (
+          <p className="save-note" role="status">
+            Partido guardado a la espera del resultado.
+            <button type="button" className="link-btn" onClick={onGoToMatches}>
+              Ver partidos
+            </button>
+          </p>
+        )}
 
         {result && result.violatedLabels.length > 0 && (
           <p className="warning">

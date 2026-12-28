@@ -1,6 +1,7 @@
 namespace TeamSplit.Api;
 
 public readonly record struct VersusResponse(
+    int MatchId,
     TeamResponse Team1,
     TeamResponse Team2,
     IReadOnlyList<string> ViolatedLabels);
