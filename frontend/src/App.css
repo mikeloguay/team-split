@@ -670,6 +670,137 @@ button.link-btn:hover:not(:disabled) {
   border-color: transparent;
 }
 
+/* WhatsApp list import */
+.import-section {
+  margin-top: 1.5rem;
+}
+
+.import-help {
+  font-size: 0.8rem;
+  color: #6b7280;
+  line-height: 1.45;
+  margin: -0.75rem 0 0.75rem;
+}
+
+.import-textarea {
+  width: 100%;
+  min-height: 13rem;
+  resize: vertical;
+  padding: 0.75rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+  line-height: 1.5;
+  color: #111;
+  background: #f8fffa;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  outline: none;
+}
+
+.import-textarea::placeholder { color: #9ca3af; }
+
+.import-textarea:focus {
+  border-color: #4ade80;
+  box-shadow: 0 0 0 2px #d1fae5;
+}
+
+.import-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+
+.import-btn {
+  width: auto;
+  margin-bottom: 0;
+  padding: 0.55rem 1rem;
+}
+
+.import-result {
+  border-top: 1px solid #bbf7d0;
+  padding-top: 0.9rem;
+  margin-top: 1rem;
+}
+
+.import-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #15803d;
+  margin-bottom: 0.65rem;
+}
+
+.import-result-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.import-matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.import-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.import-chip.fuzzy {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.import-chip.unmatched {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.import-chip-arrow { opacity: 0.6; }
+
+.import-unmatched-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #991b1b;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.import-suggestions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-bottom: 0.4rem;
+}
+
+.import-suggestions button {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.import-go-top {
+  display: flex;
+  margin-top: 0.75rem;
+  gap: 0.35rem;
+}
+
 /* Mobile */
 @media (max-width: 540px) {
   .app {

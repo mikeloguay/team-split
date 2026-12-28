@@ -91,7 +91,8 @@ Key files:
 - `frontend/src/App.tsx` — Root component
 - `frontend/src/api.ts` — API client (includes `fetchWithRetry` for Render cold starts)
 - `frontend/src/components/Players.tsx` — Player selection UI
-- `frontend/src/components/Splitter.tsx` — Team display
+- `frontend/src/components/Splitter.tsx` — Player selection, WhatsApp list import and team display
+- `frontend/src/whatsappList.ts` — Parses numbered WhatsApp lists (entries 1–10) and fuzzy-matches names to players (unit tests in `frontend/tests/`, run with `npm test`)
 
 ### Player Data
 
