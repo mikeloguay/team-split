@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -264,6 +265,31 @@ app.MapPut("/matches/{id}/result", async (int id, UpdateMatchResultRequest reque
     match.Team2Goals = request.Team2Goals;
 
     await ApplyLevelAdjustmentsAsync(db, userId);
+    await db.SaveChangesAsync();
+
+    return Results.Ok(new MatchResponse(
+        match.Id, match.Date, match.Team1, match.Team2, match.Team1Goals, match.Team2Goals,
+        match.UsedForLevelCalculation));
+}).RequireAuthorization();
+
+app.MapPut("/matches/{id}/date", async (int id, UpdateMatchDateRequest request,
+    AppDbContext db, HttpContext ctx) =>
+{
+    if (request.Date is null
+        || !DateOnly.TryParseExact(request.Date, "yyyy-MM-dd",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+    {
+        return Results.Problem(
+            detail: "La fecha debe tener el formato yyyy-MM-dd.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Fecha inválida");
+    }
+
+    var userId = ctx.User.FindFirst("sub")!.Value;
+    var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+    if (match is null) return Results.NotFound();
+
+    match.Date = date;
     await db.SaveChangesAsync();
 
     return Results.Ok(new MatchResponse(

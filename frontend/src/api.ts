@@ -136,6 +136,7 @@ export interface Match {
   /** Both null until the result is entered. */
   team1Goals: number | null
   team2Goals: number | null
+  usedForLevelCalculation?: boolean
 }
 
 export function todayLocalDate(): string {
@@ -150,6 +151,11 @@ export const updateMatchResult = (id: number, team1Goals: number | null, team2Go
   request<Match>(`/matches/${id}/result`, {
     method: 'PUT',
     body: JSON.stringify({ team1Goals, team2Goals }),
+  })
+export const updateMatchDate = (id: number, date: string) =>
+  request<Match>(`/matches/${id}/date`, {
+    method: 'PUT',
+    body: JSON.stringify({ date }),
   })
 export const deleteMatch = (id: number) =>
   request<null>(`/matches/${id}`, { method: 'DELETE' })

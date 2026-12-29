@@ -77,6 +77,7 @@ dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-projec
 | `POST` | `/players/split` | Accepts `{players: string[], date?: "yyyy-MM-dd"}`, returns `{matchId, team1, team2, violatedLabels}` and automatically saves the match with both goal counts `null` |
 | `GET` | `/matches` | Lists the authenticated user's matches (newest first): `{id, date, team1, team2, team1Goals, team2Goals}` |
 | `PUT` | `/matches/{id}/result` | Accepts `{team1Goals: int? \| null, team2Goals: int? \| null}` (both ≥ 0, both set or both null) and updates the result |
+| `PUT` | `/matches/{id}/date` | Accepts `{date: "yyyy-MM-dd"}` and updates the match date (can be edited from the Partidos screen) |
 | `DELETE` | `/matches/{id}` | Deletes one of the authenticated user's matches |
 | `GET` | `/scalar` | Scalar API docs UI |
 

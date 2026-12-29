@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Trophy, Pencil, Check, X, RefreshCw, Shuffle, Trash2 } from 'lucide-react'
-import { getMatches, updateMatchResult, deleteMatch, type Match } from '../api'
+import { getMatches, updateMatchResult, updateMatchDate, deleteMatch, type Match } from '../api'
 
 interface MatchesProps {
   onGoHome: () => void
@@ -38,6 +38,10 @@ export default function Matches({ onGoHome }: MatchesProps) {
   const [editBadInput, setEditBadInput] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [editingDateId, setEditingDateId] = useState<number | null>(null)
+  const [editDate, setEditDate] = useState('')
+  const [dateError, setDateError] = useState<string | null>(null)
+  const [savingDate, setSavingDate] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -117,6 +121,48 @@ export default function Matches({ onGoHome }: MatchesProps) {
     if (e.key === 'Escape') cancelEdit()
   }
 
+  function startDateEdit(match: Match) {
+    setEditingDateId(match.id)
+    setEditDate(match.date)
+    setDateError(null)
+    setError(null)
+  }
+
+  function cancelDateEdit() {
+    setEditingDateId(null)
+    setDateError(null)
+  }
+
+  async function saveDate(id: number) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(editDate)) {
+      setDateError('Indica una fecha válida.')
+      return
+    }
+
+    setSavingDate(true)
+    setDateError(null)
+    setError(null)
+    try {
+      const updated = await updateMatchDate(id, editDate)
+      setMatches((prev) => prev
+        .map((m) => (m.id === id ? updated : m))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id))
+      cancelDateEdit()
+    } catch (e) {
+      setDateError(e instanceof Error ? e.message : 'Error desconocido')
+    } finally {
+      setSavingDate(false)
+    }
+  }
+
+  function handleDateKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Enter' && editingDateId !== null) {
+      e.preventDefault()
+      void saveDate(editingDateId)
+    }
+    if (e.key === 'Escape') cancelDateEdit()
+  }
+
   async function handleDelete(match: Match) {
     if (!window.confirm(`¿Borrar el partido del ${formatDate(match.date)}?`)) return
     setError(null)
@@ -124,6 +170,7 @@ export default function Matches({ onGoHome }: MatchesProps) {
       await deleteMatch(match.id)
       setMatches((prev) => prev.filter((m) => m.id !== match.id))
       if (editingId === match.id) cancelEdit()
+      if (editingDateId === match.id) cancelDateEdit()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error desconocido')
     }
@@ -167,8 +214,53 @@ export default function Matches({ onGoHome }: MatchesProps) {
           </div>
           <ul className="matches-items">
             {matches.map((match) => (
-              <li key={match.id} className="match-card">
-                <div className="match-date">{formatDate(match.date)}</div>
+              <li key={match.id} className={`match-card${editingDateId === match.id ? ' date-editing' : ''}`}>
+                {editingDateId === match.id ? (
+                  <div className="date-edit-row">
+                    <input
+                      type="date"
+                      value={editDate}
+                      onChange={(e) => { setEditDate(e.target.value); setDateError(null) }}
+                      onKeyDown={handleDateKeyDown}
+                      aria-label="Fecha del partido"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => void saveDate(match.id)}
+                      disabled={savingDate}
+                      aria-label="Guardar fecha"
+                      title="Guardar fecha"
+                    >
+                      <Check size={16} />
+                      Guardar
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={cancelDateEdit}
+                      aria-label="Cancelar"
+                      title="Cancelar"
+                    >
+                      <X size={16} />
+                    </button>
+                    {dateError && <p className="result-edit-error">{dateError}</p>}
+                  </div>
+                ) : (
+                  <div className="match-date">
+                    <button
+                      type="button"
+                      className="date-display"
+                      onClick={() => startDateEdit(match)}
+                      title="Editar fecha"
+                      aria-label={`Editar fecha: ${formatDate(match.date)}`}
+                    >
+                      <span>{formatDate(match.date)}</span>
+                      <Pencil size={12} />
+                    </button>
+                  </div>
+                )}
                 <div className="match-team match-team-1">
                   <span className="match-field-label team1-head">Equipo 1</span>
                   <ul className="match-players">

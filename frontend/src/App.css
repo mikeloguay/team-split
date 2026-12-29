@@ -164,6 +164,7 @@ button:focus-visible {
 
 /* Inputs */
 input[type='text'],
+input[type='date'],
 input:not([type]),
 input[type='number'] {
   padding: 0.35rem 0.6rem;
@@ -908,6 +909,47 @@ button.link-btn:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
+button.date-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+button.date-display svg {
+  flex: none;
+  color: #6b7280;
+}
+
+button.date-display:hover span { text-decoration: underline; }
+
+.date-edit-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  background: #f8fafc;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+}
+
+.date-edit-row input[type='date'] {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .match-team,
 .match-result-cell { min-width: 0; }
 
@@ -1041,6 +1083,11 @@ button.link-btn:hover:not(:disabled) {
     grid-column: 1;
     grid-row: 1;
     align-self: center;
+  }
+
+  .date-edit-row {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .match-actions {
