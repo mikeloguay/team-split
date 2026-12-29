@@ -157,113 +157,112 @@ export default function Matches({ onGoHome }: MatchesProps) {
           </button>
         </div>
       ) : (
-        <div className="matches-table-wrap">
-          <table className="matches-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Equipo 1</th>
-                <th>Equipo 2</th>
-                <th>Resultado</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {matches.map((match) => (
-                <tr key={match.id}>
-                  <td className="match-date">{formatDate(match.date)}</td>
-                  <td>
-                    <ul className="match-players">
-                      {match.team1.map((name) => <li key={name}>{name}</li>)}
-                    </ul>
-                  </td>
-                  <td>
-                    <ul className="match-players">
-                      {match.team2.map((name) => <li key={name}>{name}</li>)}
-                    </ul>
-                  </td>
-                  <td className="match-result-cell">
-                    {editingId === match.id ? (
-                      <>
-                        <span className="result-mode-label">
-                          {isFirstResult(match) ? 'Introducir resultado' : 'Editar resultado'}
-                        </span>
-                        <div className="result-edit">
-                          <div className="result-goals">
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={editGoals1}
-                              onChange={(e) => handleGoalsChange(setEditGoals1, e)}
-                              onKeyDown={handleEditKeyDown}
-                              aria-label="Goles equipo 1"
-                            />
-                            <span className="result-dash">-</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={editGoals2}
-                              onChange={(e) => handleGoalsChange(setEditGoals2, e)}
-                              onKeyDown={handleEditKeyDown}
-                              aria-label="Goles equipo 2"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            className="link-btn"
-                            onClick={() => void saveResult(match.id)}
-                            disabled={saving}
-                            aria-label={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
-                            title={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
-                          >
-                            <Check size={16} />
-                            {isFirstResult(match) ? 'Guardar' : 'Actualizar'}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={cancelEdit}
-                            aria-label="Cancelar"
-                            title="Cancelar"
-                          >
-                            <X size={16} />
-                          </button>
+        <div className="matches-list">
+          <div className="matches-head" aria-hidden="true">
+            <span>Fecha</span>
+            <span className="team1-head">Equipo 1</span>
+            <span className="team2-head">Equipo 2</span>
+            <span>Resultado</span>
+            <span />
+          </div>
+          <ul className="matches-items">
+            {matches.map((match) => (
+              <li key={match.id} className="match-card">
+                <div className="match-date">{formatDate(match.date)}</div>
+                <div className="match-team match-team-1">
+                  <span className="match-field-label team1-head">Equipo 1</span>
+                  <ul className="match-players">
+                    {match.team1.map((name) => <li key={name}>{name}</li>)}
+                  </ul>
+                </div>
+                <div className="match-team match-team-2">
+                  <span className="match-field-label team2-head">Equipo 2</span>
+                  <ul className="match-players">
+                    {match.team2.map((name) => <li key={name}>{name}</li>)}
+                  </ul>
+                </div>
+                <div className="match-result-cell">
+                  <span className="match-field-label">Resultado</span>
+                  {editingId === match.id ? (
+                    <>
+                      <span className="result-mode-label">
+                        {isFirstResult(match) ? 'Introducir resultado' : 'Editar resultado'}
+                      </span>
+                      <div className="result-edit">
+                        <div className="result-goals">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={editGoals1}
+                            onChange={(e) => handleGoalsChange(setEditGoals1, e)}
+                            onKeyDown={handleEditKeyDown}
+                            aria-label="Goles equipo 1"
+                          />
+                          <span className="result-dash">-</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={editGoals2}
+                            onChange={(e) => handleGoalsChange(setEditGoals2, e)}
+                            onKeyDown={handleEditKeyDown}
+                            aria-label="Goles equipo 2"
+                          />
                         </div>
-                        {editError && <p className="result-edit-error">{editError}</p>}
-                      </>
-                    ) : (
-                      <div className="result-display">
-                        {match.team1Goals !== null && match.team2Goals !== null
-                          ? <strong className="result-value">{match.team1Goals} - {match.team2Goals}</strong>
-                          : <span className="pending-badge">Pendiente</span>}
                         <button
                           type="button"
                           className="link-btn"
-                          onClick={() => startEdit(match)}
+                          onClick={() => void saveResult(match.id)}
+                          disabled={saving}
+                          aria-label={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
+                          title={isFirstResult(match) ? 'Guardar resultado' : 'Actualizar resultado'}
                         >
-                          <Pencil size={13} />
-                          {isFirstResult(match) ? 'Introducir' : 'Editar'}
+                          <Check size={16} />
+                          {isFirstResult(match) ? 'Guardar' : 'Actualizar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={cancelEdit}
+                          aria-label="Cancelar"
+                          title="Cancelar"
+                        >
+                          <X size={16} />
                         </button>
                       </div>
-                    )}
-                  </td>
-                  <td className="match-actions">
-                    <button
-                      type="button"
-                      className="icon-btn danger"
-                      onClick={() => void handleDelete(match)}
-                      aria-label="Borrar partido"
-                      title="Borrar partido"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      {editError && <p className="result-edit-error">{editError}</p>}
+                    </>
+                  ) : (
+                    <div className="result-display">
+                      {match.team1Goals !== null && match.team2Goals !== null
+                        ? <strong className="result-value">{match.team1Goals} - {match.team2Goals}</strong>
+                        : <span className="pending-badge">Pendiente</span>}
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => startEdit(match)}
+                      >
+                        <Pencil size={13} />
+                        {isFirstResult(match) ? 'Introducir' : 'Editar'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="match-actions">
+                  <button
+                    type="button"
+                    className="icon-btn danger"
+                    onClick={() => void handleDelete(match)}
+                    aria-label="Borrar partido"
+                    title="Borrar partido"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
