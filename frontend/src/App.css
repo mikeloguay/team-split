@@ -21,6 +21,21 @@ body {
   padding: 2rem 1.25rem;
 }
 
+/* Desktop: wider canvas so multi-column screens have room to breathe */
+@media (min-width: 760px) {
+  .app {
+    max-width: 880px;
+    padding: 2.25rem 1.75rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .app {
+    max-width: 1140px;
+    padding: 2.5rem 2rem;
+  }
+}
+
 /* Header */
 header {
   display: flex;
@@ -873,9 +888,17 @@ button.link-btn:hover:not(:disabled) {
 .matches-head,
 .match-card {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1fr) 8.5rem 2.25rem;
-  column-gap: 0.5rem;
+  grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr) 9.5rem 2.5rem;
+  column-gap: 0.75rem;
   align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .matches-head,
+  .match-card {
+    grid-template-columns: 10.5rem minmax(0, 1fr) minmax(0, 1fr) 11rem 2.5rem;
+    column-gap: 1rem;
+  }
 }
 
 .matches-head {
@@ -930,6 +953,8 @@ button.date-display svg {
   flex: none;
   color: #6b7280;
 }
+
+button.date-display span { white-space: nowrap; }
 
 button.date-display:hover span { text-decoration: underline; }
 
@@ -1061,8 +1086,8 @@ button.date-display:hover span { text-decoration: underline; }
   .result-edit input[type='number'] { width: 3.6rem; }
 }
 
-/* Stacked match cards: no horizontal scrolling on narrow screens */
-@media (max-width: 700px) {
+/* Stacked match cards: no horizontal scrolling on narrow/tablet screens */
+@media (max-width: 899px) {
   .matches-head { display: none; }
 
   .match-card {
@@ -1084,6 +1109,8 @@ button.date-display:hover span { text-decoration: underline; }
     grid-row: 1;
     align-self: center;
   }
+
+  button.date-display span { white-space: normal; }
 
   .date-edit-row {
     grid-column: 1;
@@ -1124,4 +1151,38 @@ button.date-display:hover span { text-decoration: underline; }
 
   .result-edit input[type='number'] { width: 3.6rem; }
   .result-edit-error { max-width: none; }
+}
+
+/* Desktop spacing: roomier sections, player grid and tables */
+@media (min-width: 900px) {
+  section {
+    padding: 2rem;
+  }
+
+  .add-form {
+    gap: 0.75rem;
+  }
+
+  .add-form input.labels-input {
+    width: 320px;
+  }
+
+  .player-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.75rem;
+  }
+
+  thead th {
+    padding: 0 0.75rem 0.6rem;
+  }
+
+  tbody td {
+    padding: 0.75rem;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .result-edit input[type='number'] {
+    width: 4rem;
+  }
 }
