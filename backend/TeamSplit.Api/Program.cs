@@ -124,7 +124,7 @@ app.MapGet("/players", async (AppDbContext db, HttpContext ctx) =>
         .Where(p => p.UserId == userId)
         .OrderBy(p => p.Name)
         .ToListAsync();
-    return players.Select(p => new PlayerResponse(p.Name, p.Level, p.Labels));
+    return players.Select(p => new PlayerResponse(p.Name, p.EffectiveLevel, p.Level, p.LevelAdjust, p.Labels));
 }).RequireAuthorization();
 
 app.MapGet("/players/{name}", async (string name, AppDbContext db, HttpContext ctx) =>
@@ -133,7 +133,7 @@ app.MapGet("/players/{name}", async (string name, AppDbContext db, HttpContext c
     var player = await db.Players.FindAsync(userId, name);
     return player is null
         ? Results.NotFound()
-        : Results.Ok(new PlayerResponse(player.Name, player.Level, player.Labels));
+        : Results.Ok(new PlayerResponse(player.Name, player.EffectiveLevel, player.Level, player.LevelAdjust, player.Labels));
 }).RequireAuthorization();
 
 app.MapPost("/players", async (CreatePlayerRequest request, AppDbContext db, HttpContext ctx) =>
@@ -161,7 +161,7 @@ app.MapPost("/players", async (CreatePlayerRequest request, AppDbContext db, Htt
     await db.SaveChangesAsync();
     return Results.Created(
         $"/players/{entity.Name}",
-        new PlayerResponse(entity.Name, entity.Level, entity.Labels));
+        new PlayerResponse(entity.Name, entity.EffectiveLevel, entity.Level, entity.LevelAdjust, entity.Labels));
 }).RequireAuthorization();
 
 app.MapPut("/players/{name}", async (string name, UpdatePlayerRequest request, AppDbContext db, HttpContext ctx) =>
@@ -170,10 +170,12 @@ app.MapPut("/players/{name}", async (string name, UpdatePlayerRequest request, A
     var player = await db.Players.FindAsync(userId, name);
     if (player is null) return Results.NotFound();
 
-    player.Level = request.Level;
+    // The UI edits the effective level; keep the accumulated adjustment so
+    // affected players remain identifiable.
+    player.Level = request.Level - player.LevelAdjust;
     player.Labels = PlayerLabels.Normalize(request.Labels);
     await db.SaveChangesAsync();
-    return Results.Ok(new PlayerResponse(player.Name, player.Level, player.Labels));
+    return Results.Ok(new PlayerResponse(player.Name, player.EffectiveLevel, player.Level, player.LevelAdjust, player.Labels));
 }).RequireAuthorization();
 
 app.MapDelete("/players/{name}", async (string name, AppDbContext db, HttpContext ctx) =>
@@ -199,7 +201,7 @@ app.MapPost("/players/split", async (ITeamSplitter teamSplitter, AppDbContext db
         .Select(p => new Player
         {
             Name = p.Name,
-            Level = p.Level,
+            Level = p.EffectiveLevel,
             Labels = [.. p.Labels]
         })
         .ToHashSet();
@@ -235,7 +237,8 @@ app.MapGet("/matches", async (AppDbContext db, HttpContext ctx) =>
         .ThenByDescending(m => m.Id)
         .ToListAsync();
 
-    return matches.Select(m => new MatchResponse(m.Id, m.Date, m.Team1, m.Team2, m.Team1Goals, m.Team2Goals));
+    return matches.Select(m => new MatchResponse(
+        m.Id, m.Date, m.Team1, m.Team2, m.Team1Goals, m.Team2Goals, m.UsedForLevelCalculation));
 }).RequireAuthorization();
 
 app.MapPut("/matches/{id}/result", async (int id, UpdateMatchResultRequest request,
@@ -259,10 +262,13 @@ app.MapPut("/matches/{id}/result", async (int id, UpdateMatchResultRequest reque
 
     match.Team1Goals = request.Team1Goals;
     match.Team2Goals = request.Team2Goals;
+
+    await ApplyLevelAdjustmentsAsync(db, userId);
     await db.SaveChangesAsync();
 
     return Results.Ok(new MatchResponse(
-        match.Id, match.Date, match.Team1, match.Team2, match.Team1Goals, match.Team2Goals));
+        match.Id, match.Date, match.Team1, match.Team2, match.Team1Goals, match.Team2Goals,
+        match.UsedForLevelCalculation));
 }).RequireAuthorization();
 
 app.MapDelete("/matches/{id}", async (int id, AppDbContext db, HttpContext ctx) =>
@@ -275,5 +281,41 @@ app.MapDelete("/matches/{id}", async (int id, AppDbContext db, HttpContext ctx) 
     await db.SaveChangesAsync();
     return Results.NoContent();
 }).RequireAuthorization();
+
+// Called when a match result is entered or updated: adjusts levels from streaks
+// in unused finished matches and marks the consumed matches as used. Everything
+// is persisted together by the caller's SaveChangesAsync.
+async Task ApplyLevelAdjustmentsAsync(AppDbContext db, string userId)
+{
+    // Load unused matches without filtering on goals in SQL: the match being
+    // edited has not been saved yet, so its in-memory result must be included
+    // (or excluded when the result is being cleared).
+    var candidates = await db.Matches
+        .Where(m => m.UserId == userId && !m.UsedForLevelCalculation)
+        .OrderBy(m => m.Date)
+        .ThenBy(m => m.Id)
+        .ToListAsync();
+
+    var adjustment = LevelAdjuster.Calculate(candidates
+        .Where(m => m.Team1Goals.HasValue && m.Team2Goals.HasValue)
+        .Select(m => new LevelMatch(
+            m.Id, m.Date, m.Team1, m.Team2, m.Team1Goals!.Value, m.Team2Goals!.Value)));
+
+    if (adjustment.LevelChanges.Count == 0) return;
+
+    var names = adjustment.LevelChanges.Keys.ToList();
+    var players = await db.Players
+        .Where(p => p.UserId == userId && names.Contains(p.Name))
+        .ToListAsync();
+    foreach (var player in players)
+        player.LevelAdjust += adjustment.LevelChanges[player.Name];
+
+    var usedIds = adjustment.UsedMatchIds.ToList();
+    var usedMatches = await db.Matches
+        .Where(m => m.UserId == userId && usedIds.Contains(m.Id))
+        .ToListAsync();
+    foreach (var used in usedMatches)
+        used.UsedForLevelCalculation = true;
+}
 
 app.Run();

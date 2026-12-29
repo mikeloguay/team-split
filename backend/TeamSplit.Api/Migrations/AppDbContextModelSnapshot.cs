@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228193327_MatchGoals";
+    public override string LastMigrationId => "20261229180441_PlayerLevelAdjust";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -53,6 +53,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("Team2Goals")
                     .HasColumnType("integer");
 
+                b.Property<bool>("UsedForLevelCalculation")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("UserId")
                     .IsRequired()
                     .HasColumnType("text");
@@ -77,6 +80,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text[]");
 
                 b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<int>("LevelAdjust")
                     .HasColumnType("integer");
 
                 b.HasKey("UserId", "Name");

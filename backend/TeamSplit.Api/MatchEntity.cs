@@ -12,5 +12,11 @@ public class MatchEntity
     public int? Team1Goals { get; set; }
     public int? Team2Goals { get; set; }
 
+    /// <summary>
+    /// True once this match's result has been consumed by a level calculation,
+    /// so the same match is never used again to adjust player levels.
+    /// </summary>
+    public bool UsedForLevelCalculation { get; set; }
+
     public UserEntity User { get; set; } = null!;
 }

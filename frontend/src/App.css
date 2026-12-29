@@ -225,6 +225,52 @@ tbody td { padding: 0.6rem 0.5rem; }
   justify-content: flex-end;
 }
 
+/* Level and cumulative adjustment */
+.level-help {
+  font-size: 0.75rem;
+  color: #6b7280;
+  line-height: 1.4;
+  margin: -0.85rem 0 1rem;
+}
+
+.level-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  white-space: nowrap;
+}
+
+.level-base {
+  font-size: 0.68rem;
+}
+
+.level-adjust-cell {
+  white-space: nowrap;
+}
+
+.level-adjust-chip {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid;
+  vertical-align: middle;
+}
+
+.level-adjust-chip.positive {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.level-adjust-chip.negative {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
 /* Exclusion labels */
 .labels-cell {
   display: flex;
@@ -340,6 +386,10 @@ button.link-btn:hover:not(:disabled) {
 }
 
 .player-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }

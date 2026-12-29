@@ -76,9 +76,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export interface Player {
   name: string
+  /** Effective level used for splitting: baseLevel + levelAdjust. */
   level: number
+  /** Original level set manually by the user. */
+  baseLevel: number
+  /** Cumulative adjustment from automatic recalculations (0 = unaffected). */
+  levelAdjust: number
   /** Exclusion labels: players sharing a label are kept in different teams. */
   labels: string[]
+}
+
+/** Formats a cumulative level adjustment as e.g. "+5" or "-5". */
+export function formatLevelAdjust(adjust: number): string {
+  return adjust > 0 ? `+${adjust}` : String(adjust)
 }
 
 export interface SplitResult {

@@ -35,12 +35,40 @@ VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 ## Running locally
 
 ```bash
+# Optional PostgreSQL 18 with demo data (15 players, 5 matches)
+docker compose up -d db
+
 # Backend — starts on http://localhost:8080
 dotnet run --project backend/TeamSplit.Api/TeamSplit.Api.csproj
 
 # Frontend — starts on http://localhost:7070
 cd frontend && npm install && npm run dev
 ```
+
+`docker compose up -d db` mounts `scripts/init-test-data.sql`, which seeds a synthetic
+user (`seed-test-user`) with 15 players and 5 matches and records the EF migrations so
+startup does not recreate the schema. It can also be applied manually with
+`psql "$DATABASE_URL" -f scripts/init-test-data.sql`. In the seed data, the last three
+matches give Miguel three consecutive wins and Pablo three consecutive losses without
+having been used for level calculation yet, so entering or updating the last result
+applies `+5` to Miguel and `-5` to Pablo.
+
+## Automatic level adjustments
+
+Entering or updating a match result recalculates player levels from finished matches:
+3 consecutive wins add `+5`, 3 consecutive losses subtract `-5`, and draws reset streaks.
+Matches are ordered chronologically; only matches not yet flagged
+`UsedForLevelCalculation` are considered, and only the 3 matches that complete a streak
+are flagged so leftovers can contribute to later streaks. Fewer than 3 finished matches
+do nothing.
+
+To make affected players easy to spot, the base `Level` set by the user is never
+overwritten: automatic deltas accumulate in `LevelAdjust` (positive, negative, or 0 for
+unaffected players), and `EffectiveLevel = Level + LevelAdjust` is what the splitter and
+UI use. `GET /players` returns `level` (effective), `baseLevel`, and `levelAdjust` for
+each player; the «Mis jugadores» and selection screens show a `+5` / `-5` chip whenever
+`levelAdjust != 0`. Editing a player's level updates the effective level while keeping
+the accumulated adjustment.
 
 ## Other commands
 

@@ -3,7 +3,7 @@ import {
   Shuffle, Users, AlertTriangle, Check, ListChecks, Share2, Download,
   WandSparkles, X, ClipboardPaste,
 } from 'lucide-react'
-import { splitTeams, type Player, type SplitResult } from '../api'
+import { splitTeams, formatLevelAdjust, type Player, type SplitResult } from '../api'
 import { shareTeamsImage, downloadTeamsImage, createTeamsImage } from '../teamsImage'
 import { parseWhatsAppList, matchPlayers, type ImportResult } from '../whatsappList'
 
@@ -198,7 +198,17 @@ export default function Splitter({ players, onGoToPlayers, onGoToMatches }: Spli
                   {isSelected && <Check size={14} strokeWidth={3} />}
                 </span>
                 <span className="player-card-body">
-                  <span className="player-name">{p.name}</span>
+                  <span className="player-name">
+                    {p.name}
+                    {p.levelAdjust !== 0 && (
+                      <span
+                        className={`level-adjust-chip ${p.levelAdjust > 0 ? 'positive' : 'negative'}`}
+                        title={`Nivel original ${p.baseLevel}, ajuste ${formatLevelAdjust(p.levelAdjust)} → nivel efectivo ${p.level}`}
+                      >
+                        {formatLevelAdjust(p.levelAdjust)}
+                      </span>
+                    )}
+                  </span>
                   {p.labels.length > 0 && (
                     <span className="player-labels">
                       {p.labels.map((label) => (

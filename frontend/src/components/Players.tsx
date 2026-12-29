@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Pencil, Trash2, Check, X, Shuffle } from 'lucide-react'
-import { createPlayer, updatePlayer, deletePlayer, type Player } from '../api'
+import { createPlayer, updatePlayer, deletePlayer, formatLevelAdjust, type Player } from '../api'
 
 interface PlayersProps {
   players: Player[]
@@ -88,6 +88,9 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
   return (
     <section>
       <h2>Jugadores</h2>
+      <p className="level-help">
+        El nivel efectivo es el nivel original más el ajuste acumulado por rachas de victorias o derrotas.
+      </p>
 
       {error && <p className="error">{error}</p>}
 
@@ -123,6 +126,7 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
           <tr>
             <th>Nombre</th>
             <th>Nivel</th>
+            <th>Ajuste</th>
             <th>Etiquetas</th>
             <th />
           </tr>
@@ -145,6 +149,18 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
                     autoFocus
                   />
                 </td>
+                <td className="level-adjust-cell">
+                  {editing.levelAdjust !== 0 ? (
+                    <span
+                      className={`level-adjust-chip ${editing.levelAdjust > 0 ? 'positive' : 'negative'}`}
+                      title={`Nivel original: ${editing.baseLevel}`}
+                    >
+                      {formatLevelAdjust(editing.levelAdjust)}
+                    </span>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
                 <td>
                   <input
                     className="inline-labels"
@@ -166,7 +182,24 @@ export default function Players({ players, onRefresh, onGoHome }: PlayersProps) 
             ) : (
               <tr key={p.name}>
                 <td>{p.name}</td>
-                <td>{p.level}</td>
+                <td className="level-cell">
+                  <strong>{p.level}</strong>
+                  {p.levelAdjust !== 0 && (
+                    <span className="level-base muted">base {p.baseLevel}</span>
+                  )}
+                </td>
+                <td className="level-adjust-cell">
+                  {p.levelAdjust !== 0 ? (
+                    <span
+                      className={`level-adjust-chip ${p.levelAdjust > 0 ? 'positive' : 'negative'}`}
+                      title={`Nivel original ${p.baseLevel}, ajuste ${formatLevelAdjust(p.levelAdjust)} → nivel efectivo ${p.level}`}
+                    >
+                      {formatLevelAdjust(p.levelAdjust)}
+                    </span>
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
                 <td>
                   <div className="labels-cell">
                     {p.labels.length === 0 ? (
