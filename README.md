@@ -32,6 +32,29 @@ Web application that splits a list of team players into two balanced teams based
 VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 ```
 
+### Google Cloud Console setup
+
+The OAuth 2.0 client ID must be a **Web application** client with these **Authorized JavaScript origins**:
+- `https://teamsplit.onrender.com`
+- `http://localhost:7070` (local development)
+
+On the OAuth consent screen, publishing status must be **In production** (not "Testing"):
+in Testing mode Google limits refresh/session lifetime and expires test-user grants after
+7 days, which forces accounts to re-consent. No extra scopes or refresh tokens are
+needed — the app only requests the ID token (`openid`, `email`, `profile`) and exchanges it
+for a 30-day API token signed with `AUTH_SECRET`.
+
+### Session persistence
+
+Signing in exchanges the Google ID token for a 30-day API token stored in
+`localStorage` (`teamsplit.token`); reloads and later visits reuse it without contacting
+Google. A non-sensitive cookie (`teamsplit.email_hint`, 30 days) remembers the account
+email so Google Sign-In / One Tap can preselect (`login_hint`) and auto-select
+(`auto_select`) the returning user when the API token eventually expires. Explicit
+logout clears the token and hint and disables One Tap until the next page load. Note
+that Google itself can end its browser session (e.g. after ~14 days or when the user
+signs out of Google), so one Google sign-in every few weeks may still be required.
+
 ## Running locally
 
 ```bash

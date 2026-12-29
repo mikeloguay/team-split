@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Menu } from 'lucide-react'
-import type { CredentialResponse } from '@react-oauth/google'
+import { googleLogout, type CredentialResponse } from '@react-oauth/google'
 import Players from './components/Players'
 import Splitter from './components/Splitter'
 import Matches from './components/Matches'
 import Login from './components/Login'
-import { getPlayers, getAuthToken, setAuthToken, parseJwt, exchangeGoogleCredential, type Player } from './api'
+import {
+  getPlayers, getAuthToken, setAuthToken, parseJwt, exchangeGoogleCredential,
+  getEmailHint, setEmailHint, clearEmailHint, type Player,
+} from './api'
 
 function usePath() {
   const [path, setPath] = useState(window.location.pathname)
@@ -40,6 +43,7 @@ function restoreSession(): User | null {
       setAuthToken(null)
       return null
     }
+    setEmailHint(claims.email)
     return { name: claims.name ?? '', picture: claims.picture ?? '' }
   } catch {
     setAuthToken(null)
@@ -53,12 +57,18 @@ export default function App() {
   const [playersLoading, setPlayersLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [user, setUser] = useState<User | null>(restoreSession)
+  const [emailHint, setHint] = useState<string | null>(getEmailHint)
+  const [loggedOut, setLoggedOut] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
 
   const logout = useCallback(() => {
+    googleLogout()
     setUser(null)
     setAuthToken(null)
+    clearEmailHint()
+    setHint(null)
+    setLoggedOut(true)
     setPlayers([])
     setError(null)
   }, [])
@@ -106,6 +116,9 @@ export default function App() {
       const token = await exchangeGoogleCredential(credential)
       const claims = parseJwt(token)
       setAuthToken(token)
+      setEmailHint(claims.email)
+      setHint(claims.email ?? null)
+      setLoggedOut(false)
       setError(null)
       setUser({ name: claims.name ?? '', picture: claims.picture ?? '' })
     } catch (e) {
@@ -114,7 +127,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <Login onLogin={handleLogin} error={error} />
+    return <Login onLogin={handleLogin} error={error} emailHint={emailHint} autoLogin={!loggedOut} />
   }
 
   return (

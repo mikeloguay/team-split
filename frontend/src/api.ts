@@ -34,9 +34,36 @@ export function setAuthToken(token: string | null) {
 
 export interface AuthClaims {
   name?: string
+  email?: string
   picture?: string
   /** Expiry as a Unix timestamp in seconds. */
   exp?: number
+}
+
+const EMAIL_HINT_COOKIE = 'teamsplit.email_hint'
+const EMAIL_HINT_MAX_AGE_SECONDS = 60 * 60 * 24 * 30
+
+/** Remembers which Google account to suggest (does not contain credentials). */
+export function getEmailHint(): string | null {
+  const cookie = document.cookie
+    .split('; ')
+    .find((entry) => entry.startsWith(`${EMAIL_HINT_COOKIE}=`))
+  if (!cookie) return null
+  try {
+    return decodeURIComponent(cookie.slice(EMAIL_HINT_COOKIE.length + 1)) || null
+  } catch {
+    return null
+  }
+}
+
+export function setEmailHint(email: string | undefined) {
+  if (!email) return
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${EMAIL_HINT_COOKIE}=${encodeURIComponent(email)}; Path=/; Max-Age=${EMAIL_HINT_MAX_AGE_SECONDS}; SameSite=Lax${secure}`
+}
+
+export function clearEmailHint() {
+  document.cookie = `${EMAIL_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
 }
 
 export function parseJwt(token: string): AuthClaims {
