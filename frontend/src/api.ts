@@ -136,7 +136,8 @@ export interface Match {
   /** Both null until the result is entered. */
   team1Goals: number | null
   team2Goals: number | null
-  usedForLevelCalculation?: boolean
+  /** True when already consumed by (or manually excluded from) level adjustments; unused matches are considered next time a result is saved. */
+  usedForLevelCalculation: boolean
 }
 
 export function todayLocalDate(): string {
@@ -156,6 +157,11 @@ export const updateMatchDate = (id: number, date: string) =>
   request<Match>(`/matches/${id}/date`, {
     method: 'PUT',
     body: JSON.stringify({ date }),
+  })
+export const updateMatchLevelUsage = (id: number, usedForLevelCalculation: boolean) =>
+  request<Match>(`/matches/${id}/level-usage`, {
+    method: 'PUT',
+    body: JSON.stringify({ usedForLevelCalculation }),
   })
 export const deleteMatch = (id: number) =>
   request<null>(`/matches/${id}`, { method: 'DELETE' })

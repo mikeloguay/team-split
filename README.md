@@ -93,6 +93,13 @@ Matches are ordered chronologically; only matches not yet flagged
 are flagged so leftovers can contribute to later streaks. Fewer than 3 finished matches
 do nothing.
 
+The **Partidos** screen shows this flag in the **Niveles** column as an editable
+checkbox (`Usado` / `Sin usar`), saved via `PUT /matches/{id}/level-usage` with
+`{usedForLevelCalculation: bool}`. Toggling it only changes the flag — it never modifies
+player levels immediately. Marking a match as used excludes it from future streak
+calculations; marking it as unused makes it eligible again the next time any match
+result is saved.
+
 To make affected players easy to spot, the base `Level` set by the user is never
 overwritten: automatic deltas accumulate in `LevelAdjust` (positive, negative, or 0 for
 unaffected players), and `EffectiveLevel = Level + LevelAdjust` is what the splitter and

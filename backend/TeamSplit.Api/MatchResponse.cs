@@ -11,3 +11,4 @@ public record MatchResponse(
 
 public readonly record struct UpdateMatchResultRequest(int? Team1Goals, int? Team2Goals);
 public readonly record struct UpdateMatchDateRequest(string? Date);
+public readonly record struct UpdateMatchLevelUsageRequest(bool? UsedForLevelCalculation);

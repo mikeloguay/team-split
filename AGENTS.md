@@ -75,9 +75,10 @@ dotnet ef migrations add <Name> --project backend/TeamSplit.Api --startup-projec
 | `PUT` | `/players/{name}` | Accepts `{level, labels}` and updates a player |
 | `DELETE` | `/players/{name}` | Deletes a player |
 | `POST` | `/players/split` | Accepts `{players: string[], date?: "yyyy-MM-dd"}`, returns `{matchId, team1, team2, violatedLabels}` and automatically saves the match with both goal counts `null` |
-| `GET` | `/matches` | Lists the authenticated user's matches (newest first): `{id, date, team1, team2, team1Goals, team2Goals}` |
+| `GET` | `/matches` | Lists the authenticated user's matches (newest first): `{id, date, team1, team2, team1Goals, team2Goals, usedForLevelCalculation}` |
 | `PUT` | `/matches/{id}/result` | Accepts `{team1Goals: int? \| null, team2Goals: int? \| null}` (both ≥ 0, both set or both null) and updates the result |
 | `PUT` | `/matches/{id}/date` | Accepts `{date: "yyyy-MM-dd"}` and updates the match date (can be edited from the Partidos screen) |
+| `PUT` | `/matches/{id}/level-usage` | Accepts `{usedForLevelCalculation: bool}` and manually sets the flag without changing player levels (used matches are skipped by future level adjustments; unused ones become eligible again on the next result save) |
 | `DELETE` | `/matches/{id}` | Deletes one of the authenticated user's matches |
 | `GET` | `/scalar` | Scalar API docs UI |
 

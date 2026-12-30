@@ -297,6 +297,32 @@ app.MapPut("/matches/{id}/date", async (int id, UpdateMatchDateRequest request,
         match.UsedForLevelCalculation));
 }).RequireAuthorization();
 
+// Manually overrides UsedForLevelCalculation without recalculating levels right now:
+// used matches are skipped by future level adjustments, unused ones become eligible
+// again the next time a match result is saved.
+app.MapPut("/matches/{id}/level-usage", async (int id, UpdateMatchLevelUsageRequest request,
+    AppDbContext db, HttpContext ctx) =>
+{
+    if (request.UsedForLevelCalculation is null)
+    {
+        return Results.Problem(
+            detail: "Indica si el partido se usa para el cálculo de niveles.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Valor inválido");
+    }
+
+    var userId = ctx.User.FindFirst("sub")!.Value;
+    var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+    if (match is null) return Results.NotFound();
+
+    match.UsedForLevelCalculation = request.UsedForLevelCalculation.Value;
+    await db.SaveChangesAsync();
+
+    return Results.Ok(new MatchResponse(
+        match.Id, match.Date, match.Team1, match.Team2, match.Team1Goals, match.Team2Goals,
+        match.UsedForLevelCalculation));
+}).RequireAuthorization();
+
 app.MapDelete("/matches/{id}", async (int id, AppDbContext db, HttpContext ctx) =>
 {
     var userId = ctx.User.FindFirst("sub")!.Value;

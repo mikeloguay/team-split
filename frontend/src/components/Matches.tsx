@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Trophy, Pencil, Check, X, RefreshCw, Shuffle, Trash2 } from 'lucide-react'
-import { getMatches, updateMatchResult, updateMatchDate, deleteMatch, type Match } from '../api'
+import {
+  getMatches,
+  updateMatchResult,
+  updateMatchDate,
+  updateMatchLevelUsage,
+  deleteMatch,
+  type Match,
+} from '../api'
 
 interface MatchesProps {
   onGoHome: () => void
@@ -42,6 +49,8 @@ export default function Matches({ onGoHome }: MatchesProps) {
   const [editDate, setEditDate] = useState('')
   const [dateError, setDateError] = useState<string | null>(null)
   const [savingDate, setSavingDate] = useState(false)
+  const [savingUsageId, setSavingUsageId] = useState<number | null>(null)
+  const [usageError, setUsageError] = useState<{ id: number; message: string } | null>(null)
 
   async function load() {
     setLoading(true)
@@ -163,6 +172,19 @@ export default function Matches({ onGoHome }: MatchesProps) {
     if (e.key === 'Escape') cancelDateEdit()
   }
 
+  async function handleLevelUsageChange(match: Match, usedForLevelCalculation: boolean) {
+    setSavingUsageId(match.id)
+    setUsageError(null)
+    try {
+      const updated = await updateMatchLevelUsage(match.id, usedForLevelCalculation)
+      setMatches((prev) => prev.map((m) => (m.id === updated.id ? updated : m)))
+    } catch (e) {
+      setUsageError({ id: match.id, message: e instanceof Error ? e.message : 'Error desconocido' })
+    } finally {
+      setSavingUsageId(null)
+    }
+  }
+
   async function handleDelete(match: Match) {
     if (!window.confirm(`¿Borrar el partido del ${formatDate(match.date)}?`)) return
     setError(null)
@@ -185,6 +207,10 @@ export default function Matches({ onGoHome }: MatchesProps) {
           Actualizar
         </button>
       </div>
+      <p className="matches-help">
+        En <strong>Niveles</strong>, «Usado» marca los partidos que ya contaron para ajustar niveles y los excluye de futuros cálculos.
+        Desmárcalo para que el partido pueda volver a contar la próxima vez que guardes un resultado. Cambiar esta casilla no modifica los niveles actuales.
+      </p>
 
       {error && <p className="error">{error}</p>}
 
@@ -210,6 +236,7 @@ export default function Matches({ onGoHome }: MatchesProps) {
             <span className="team1-head">Equipo 1</span>
             <span className="team2-head">Equipo 2</span>
             <span>Resultado</span>
+            <span>Niveles</span>
             <span />
           </div>
           <ul className="matches-items">
@@ -340,6 +367,23 @@ export default function Matches({ onGoHome }: MatchesProps) {
                       </button>
                     </div>
                   )}
+                </div>
+                <div className="match-level-usage">
+                  <span className="match-field-label">Niveles</span>
+                  <label
+                    className="level-usage-label"
+                    title="Marcado: el partido no se volverá a usar para ajustar niveles. Desmarcado: podrá contar la próxima vez que guardes un resultado."
+                  >
+                    <input
+                      type="checkbox"
+                      checked={match.usedForLevelCalculation}
+                      disabled={savingUsageId === match.id}
+                      onChange={(e) => void handleLevelUsageChange(match, e.target.checked)}
+                      aria-label={`Usado para cálculo de niveles (${formatDate(match.date)})`}
+                    />
+                    <span>{match.usedForLevelCalculation ? 'Usado' : 'Sin usar'}</span>
+                  </label>
+                  {usageError?.id === match.id && <p className="result-edit-error">{usageError.message}</p>}
                 </div>
                 <div className="match-actions">
                   <button
