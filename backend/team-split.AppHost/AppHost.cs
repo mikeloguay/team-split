@@ -2,7 +2,11 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 var postgres = builder.AddPostgres("postgres")
     .WithDataVolume()
-    .WithLifetime(ContainerLifetime.Persistent);
+    .WithLifetime(ContainerLifetime.Persistent)
+    // Run the local seed script on first initialization of a fresh data volume,
+    // just like docker-compose.yml's /docker-entrypoint-initdb.d mount.
+    .WithEnvironment("POSTGRES_DB", "teamsplit")
+    .WithInitFiles("../../scripts/init-test-data.sql");
 
 var db = postgres.AddDatabase("teamsplit");
 
@@ -11,6 +15,7 @@ var authSecret = builder.AddParameter("auth-secret", secret: true);
 
 #pragma warning disable ASPIREDOTNETPROJECT001
 var api = builder.AddDotnetProject("api", "../TeamSplit.Api/TeamSplit.Api.csproj")
+    .WaitFor(postgres)
     .WithReference(db)
     .WithEnvironment("DATABASE_URL", db)
     .WithEnvironment("GOOGLE_CLIENT_ID", googleClientId)

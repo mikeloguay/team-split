@@ -58,6 +58,10 @@ signs out of Google), so one Google sign-in every few weeks may still be require
 ## Running locally
 
 ```bash
+# Full local stack (Aspire: API + Vite + PostgreSQL 18 with demo data)
+aspire run
+
+# Or run the pieces separately:
 # Optional PostgreSQL 18 with demo data (15 players, 5 matches)
 docker compose up -d db
 
@@ -68,9 +72,13 @@ dotnet run --project backend/TeamSplit.Api/TeamSplit.Api.csproj
 cd frontend && npm install && npm run dev
 ```
 
-`docker compose up -d db` mounts `scripts/init-test-data.sql`, which seeds a synthetic
+Both `aspire run` (via `WithInitFiles` in `backend/team-split.AppHost/AppHost.cs`) and
+`docker compose up -d db` mount `scripts/init-test-data.sql`, which seeds a synthetic
 user (`seed-test-user`) with 15 players and 5 matches and records the EF migrations so
-startup does not recreate the schema. It can also be applied manually with
+startup does not recreate the schema. PostgreSQL only runs init scripts when its data
+volume is created fresh, so delete the existing container/volume first if you want to
+re-seed from scratch (e.g. `podman rm -af && podman volume ls -q | xargs -r podman volume rm -f`).
+It can also be applied to an existing database with
 `psql "$DATABASE_URL" -f scripts/init-test-data.sql`. In the seed data, the last three
 matches give Miguel three consecutive wins and Pablo three consecutive losses without
 having been used for level calculation yet, so entering or updating the last result
